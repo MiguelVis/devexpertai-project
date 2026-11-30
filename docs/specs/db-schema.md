@@ -5,7 +5,7 @@
 - `id`: db-schema
 - `area`: data
 - `depends_on`: bootstrap-project-skeleton (accepted 2026-11-17)
-- `status`: not_started (at original planning); accepted 2026-11-27 (commit d1e7bbb, unpublished); **reopened `in_progress` 2026-11-27 by the Change Request below**
+- `status`: not_started (at original planning); accepted 2026-11-27 (commit d1e7bbb, unpublished); reopened `in_progress` 2026-11-27 by the Change Request below, accepted again 2026-11-27 (ee660ed) and merged in PR #2 (caaa7cc); Change Request 2 (priority code) accepted 2026-11-30 on branch `change/priority-code`
 - `source`: `feature_list.json`
 
 ## Change Request (2026-11-27)
@@ -66,6 +66,17 @@ No explicit index on the new FK columns: InnoDB creates one per FK, which also s
 **Create order.** `statuses`, then its `INSERT`; `priorities`, then its `INSERT`; then the existing order (`location_types`, `locations`, `level1_typologies`, `level2_typologies`, `level3_typologies`, `users`, `auth_tokens`, `work_orders`, `work_order_status_history`, `ai_prefill_log`). Each lookup `INSERT` is one multi-row statement listing columns explicitly (`INSERT INTO statuses (id, name, is_closed, sort_order) VALUES` / one row per line / `;` only at the end of the last line), which keeps the file splittable.
 
 **Unchanged:** every other table, column, FK, UNIQUE, JSON CHECK, `chk_users_is_service_account`, the no-database-name rule, the splittable format, the `hm_*`-only test guard, drop-and-create semantics, `tests/lib/db.php`, `init.sh`.
+
+## Change Request 2 (2026-11-30): priority code
+
+User decision: priorities get a `code` attribute, the stable value referenced internally instead of the name. The name is used only for display in the UI. Values (code → name): `LOW` → Baja, `MEDIUM` → Media, `HIGH` → Alta. The same change for statuses comes later, as a separate request.
+
+- `priorities` gains `code VARCHAR(10) NOT NULL` with `uq_priorities_code UNIQUE (code)`, in the table collation `utf8mb4_unicode_ci`, so look-alike codes (`low`, `HIGH `, `Medium`) are rejected as duplicates (1062).
+- `db/schema.sql` inserts the codes with the fixed rows: `(1, 'LOW', 'Baja', 1)`, `(2, 'MEDIUM', 'Media', 2)`, `(3, 'HIGH', 'Alta', 3)`.
+- Foreign keys are unchanged: `work_orders.priority_id` and `level3_typologies.default_priority_id` still reference `priorities.id`. Ids remain the FK contract; PHP, the API and the MCP refer to priorities by `code`, and the UI shows `name`.
+- Statuses are unchanged in this request.
+- Tests: `tests/db/schema_test.php` checks each priority's code byte-exact and rejects look-alike codes.
+- Docs: `CONTEXT.md` (new Priority entry), `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (priority tag tokens keyed by code) and the priority wording of later API features in `feature_list.json`.
 
 ## Goal
 

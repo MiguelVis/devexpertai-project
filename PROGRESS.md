@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `bootstrap-project-skeleton` (independent validator, 2026-11-17).
-- Current next ready feature: `db-schema`
+- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) on branch `change/priority-code`, 2026-11-30.
+- Current next ready feature: `db-seed-data`
 - Current blocker: none
-- Last verified at: 2026-11-27 (`./init.sh` exit 0, 13 PHP files, 20 tests, 0 failures)
+- Last verified at: 2026-11-30 (`./init.sh` exit 0, 16 PHP files, 31 tests, 0 failures)
 
 ## Session Log
 
@@ -132,3 +132,11 @@
 - Independent validation of the change request (statuses/priorities lookup tables): **accept**. Re-ran `./init.sh` (16 files 0 syntax errors, 31 tests 0 failures, gate passed); applied `db/schema.sql` twice via mysql client (OK/OK, 12 tables); lookup rows and `En resolución` hex exact; only 5 CHECKs; 4 RESTRICT FKs. Probes: priority FK 1452 with a valid L2, history status 6 -> 1452, look-alikes -> 1062, deleting referenced lookup rows -> 1451. `php tests/run.php db` 11/0. Scope, secrets and cleanup checked; only `hm_db_schema` touched.
 - Nits left: `)ENGINE` missing space in `level3_typologies`; "deletes all rows" wording in `init.sh`/`AGENTS.md` ignores the re-inserted lookup rows.
 - Status set to `accepted`. Next best step: `db-seed-data` (L3 rows use `default_priority_id` 1-3; do not write to `statuses`/`priorities`).
+
+### Session 005 (change: priority code)
+
+- Date: 2026-11-30
+- Goal: user change to `db-schema` after merge: priorities get a stable `code` used internally; `name` is UI display text only.
+- Completed: `priorities.code` (`LOW`, `MEDIUM`, `HIGH`, unique) in `db/schema.sql`; `tests/db/schema_test.php` checks the codes and rejects look-alike codes; docs updated (`CONTEXT.md`, `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md`, `docs/specs/db-schema.md` Change Request 2) and the priority wording of `db-seed-data`, the typology, create, list and summary API features in `feature_list.json`.
+- Verification run: `./init.sh` exit 0 (16 files, 31 tests, 0 failures); schema applied to `hm_priority_code`. Independent validator: **accept** (evidence in the `db-schema` entry of `feature_list.json`). Follow-ups applied: collation test covers `priorities.code`, spec status line updated.
+- Next best step: statuses get the same code treatment (pending user values); then `db-seed-data`.

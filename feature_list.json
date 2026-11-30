@@ -52,9 +52,11 @@
       "2026-11-27 CR manual probes: INSERT INTO level2_typologies (level1_typology_id, name) VALUES (999, 'x') -> 'ERROR 1452 (23000) ... fk_level2_typologies_level1_typology_id'; INSERT INTO statuses (id, name, is_closed, sort_order) VALUES (9, 'En resolucion', 0, 9) -> 'ERROR 1062 (23000): Duplicate entry 'En resolucion' for key 'uq_statuses_name''. Schema re-applied afterwards -> 'reapply exit 0'.",
       "2026-11-27 CR php tests/run.php db -> 11 tests, 0 failures (3 helper: 12 CREATE TABLE, exactly 2 INSERTs into statuses then priorities, no ENUM( / AS BINARY; 8 schema: 12 tables InnoDB/utf8mb4_unicode_ci with 5/3 lookup rows and other tables empty; 15 FKs incl. the 4 CR FKs RESTRICT/RESTRICT, no status/priority/default_priority columns, exactly 5 CHECKs; typology tree; work order refs with status_id 1/priority_id 2; lookup rows by id with HEX(name) = bin2hex of PHP literal after PDO apply, name collation utf8mb4_unicode_ci, 1062 for pendiente/PENDIENTE/En resolucion/'En resolución '/'Pendiente '/alta/'Alta '/MEDIA and duplicate id/sort_order, 4025 for is_closed 2; non-strict sql_mode, status 1-5 and priority 1-3 accepted, join reads 'En resolución'/'Alta', 1452 for status 0/6/99 and priority 0/4/99 on insert and update in work_orders/history/L3, 1048 for explicit NULL, 1451 for deleting or re-keying referenced statuses/priorities, history cascade; AI Prefill log JSON; users/tokens, leaves 5/3 lookup rows and every other table empty).",
       "2026-11-27 CR ./init.sh -> 'Syntax check: 16 files, 0 errors', '31 tests, 0 failures', '== Gate passed ==', exit 0. init.sh unchanged (git mode 100755, LF). tasklist: no php.exe running. hm_db_schema left with statuses 5, priorities 3, work_orders 0, users 0. Only hm_db_schema touched; git status shows no config/config.php or config/mysql.cnf.",
-      "2026-11-27 independent validator (CR statuses/priorities): accept. ./init.sh -> 16 files 0 syntax errors, 31 tests 0 failures, gate passed. mysql client apply x2 on hm_db_schema OK/OK, 12 tables; statuses 1-5 / priorities 1-3 with exact names, is_closed only 4 and 5, sort_order = id, 'En resolución' HEX 456E207265736F6C756369C3B36E; only 5 CHECKs; 4 INT UNSIGNED NOT NULL FKs RESTRICT/RESTRICT, no text status/priority columns, no ix_work_orders_status. Probes: L3 with valid L2 and default_priority_id 9 -> 1452 fk_level3_typologies_default_priority_id; omitted default_priority_id / status_id (non-strict -> 0) -> 1452; history status_id 6 -> 1452; 'En resolucion'/'ALTA' -> 1062; deleting a referenced status/priority -> 1451. php tests/run.php db 11/0; no-config SKIP reproduced in-process. Scope: only the db-schema entry and an appended PROGRESS section; no secrets; only hm_db_schema touched; no php.exe left. Nit (not fixed): ')ENGINE' missing space in level3_typologies."
+      "2026-11-27 independent validator (CR statuses/priorities): accept. ./init.sh -> 16 files 0 syntax errors, 31 tests 0 failures, gate passed. mysql client apply x2 on hm_db_schema OK/OK, 12 tables; statuses 1-5 / priorities 1-3 with exact names, is_closed only 4 and 5, sort_order = id, 'En resolución' HEX 456E207265736F6C756369C3B36E; only 5 CHECKs; 4 INT UNSIGNED NOT NULL FKs RESTRICT/RESTRICT, no text status/priority columns, no ix_work_orders_status. Probes: L3 with valid L2 and default_priority_id 9 -> 1452 fk_level3_typologies_default_priority_id; omitted default_priority_id / status_id (non-strict -> 0) -> 1452; history status_id 6 -> 1452; 'En resolucion'/'ALTA' -> 1062; deleting a referenced status/priority -> 1451. php tests/run.php db 11/0; no-config SKIP reproduced in-process. Scope: only the db-schema entry and an appended PROGRESS section; no secrets; only hm_db_schema touched; no php.exe left. Nit (not fixed): ')ENGINE' missing space in level3_typologies.",
+      "2026-11-30 independent validator (CR2 priority code): accept. ./init.sh exit 0 (16 files 0 syntax errors, 31 tests 0 failures). schema.sql applied x2 on hm_priority_code OK/OK, 12 tables; priorities 1 LOW/Baja, 2 MEDIUM/Media, 3 HIGH/Alta byte-exact, code varchar(10) NOT NULL utf8mb4_unicode_ci UNIQUE uq_priorities_code; statuses and the 4 RESTRICT FKs to priorities.id/statuses.id unchanged, 5 CHECKs. Probes: low/'HIGH '/Medium/lów/HÍGH/LOW -> 1062, NULL code -> 1048, URGENT accepted, L3 default_priority_id 4 -> 1452, delete/re-key referenced priority -> 1451. Mutations (code value, dropped uq_priorities_code) each fail schema_test. No secrets, SQL format rules held, only hm_priority_code touched, no php.exe left.",
+      "2026-11-30 follow-ups after accept: collation assertion extended to priorities.code; ./init.sh exit 0 (16 files, 31 tests, 0 failures)."
     ],
-    "notes": "2026-11-27 REOPENED by user change request (accepted in d1e7bbb, not published): status and priority move to lookup tables statuses/priorities with integer FKs, replacing the VARCHAR columns and CHECKs; see docs/specs/db-schema.md Change Request. Evidence before the 'CR implementation' entries predates the change. CR implemented and self-verified 2026-11-27, then accepted by the independent validator on 2026-11-27. Source: docs/domain-model.md. Users have an is_service_account flag. Status and priority values in Spanish per CONTEXT.md. Accepted by the independent validator on 2026-11-27. Validator verdict 'revise' (2026-11-27) addressed: startup docs/init.sh now state that a missing hm_* database makes the gate fail (not skip), and the CHECKs compare bytes. Superseded (CR 2026-11-27): 'Deviation from spec: status/priority CHECKs use CAST(col AS BINARY)'; those CHECKs and columns no longer exist. Not run: ./init.sh with config/config.php actually absent (rename denied); guard proven in-process instead."
+    "notes": "2026-11-27 REOPENED by user change request (accepted in d1e7bbb, not published): status and priority move to lookup tables statuses/priorities with integer FKs, replacing the VARCHAR columns and CHECKs; see docs/specs/db-schema.md Change Request. Evidence before the 'CR implementation' entries predates the change. CR implemented and self-verified 2026-11-27, then accepted by the independent validator on 2026-11-27. Source: docs/domain-model.md. Users have an is_service_account flag. Status and priority values in Spanish per CONTEXT.md. Accepted by the independent validator on 2026-11-27. Validator verdict 'revise' (2026-11-27) addressed: startup docs/init.sh now state that a missing hm_* database makes the gate fail (not skip), and the CHECKs compare bytes. Superseded (CR 2026-11-27): 'Deviation from spec: status/priority CHECKs use CAST(col AS BINARY)'; those CHECKs and columns no longer exist. Not run: ./init.sh with config/config.php actually absent (rename denied); guard proven in-process instead. 2026-11-30 user change (branch change/priority-code): priorities gained a unique code (LOW, MEDIUM, HIGH) used by code and API; name is UI display text only. See docs/specs/db-schema.md Change Request 2."
   },
   {
     "id": "db-seed-data",
@@ -71,7 +73,7 @@
       "Passwords are stored as password_hash values"
     ],
     "evidence": [],
-    "notes": "Open question: who authors the realistic typology tree. Seed must support the evaluation scenarios (room numbers, Piscina, named technicians, duplicate first names). Since db-schema, statuses and priorities are fixed lookup rows inserted by db/schema.sql: L3 typologies set default_priority_id (1 Baja, 2 Media, 3 Alta) and the seed must not write to statuses or priorities."
+    "notes": "Open question: who authors the realistic typology tree. Seed must support the evaluation scenarios (room numbers, Piscina, named technicians, duplicate first names). Since db-schema, statuses and priorities are fixed lookup rows inserted by db/schema.sql: L3 typologies set default_priority_id (1 LOW Baja, 2 MEDIUM Media, 3 HIGH Alta) and the seed must not write to statuses or priorities."
   },
   {
     "id": "api-post-json-router",
@@ -140,7 +142,7 @@
     "id": "api-typology-catalog",
     "area": "api",
     "title": "Typology endpoints return each level filtered by parent",
-    "user_visible_behavior": "POST /get-level-1-typologies returns all L1; /get-level-2-typologies and /get-level-3-typologies return children of a given parent id, with L3 including its default priority.",
+    "user_visible_behavior": "POST /get-level-1-typologies returns all L1; /get-level-2-typologies and /get-level-3-typologies return children of a given parent id, with L3 including its default priority (code and name).",
     "depends_on": [
       "api-token-guard"
     ],
@@ -171,7 +173,7 @@
     "id": "api-create-work-order",
     "area": "work-orders",
     "title": "Create a validated work order with initial status history",
-    "user_visible_behavior": "POST /create-work-order saves a work order with creator from the token, validated location/L3 typology/assignee, priority (L3 default unless provided), status Asignado if assigned else Pendiente, and writes the first status history entry.",
+    "user_visible_behavior": "POST /create-work-order saves a work order with creator from the token, validated location/L3 typology/assignee, priority code LOW/MEDIUM/HIGH (L3 default unless provided; unknown codes rejected), status Asignado if assigned else Pendiente, and writes the first status history entry.",
     "depends_on": [
       "api-location-catalog",
       "api-typology-catalog",
@@ -190,7 +192,7 @@
     "id": "api-get-work-orders",
     "area": "work-orders",
     "title": "List work orders newest first",
-    "user_visible_behavior": "POST /get-work-orders returns work orders with location, L3 typology, status, priority, assignee name and creation date, newest first.",
+    "user_visible_behavior": "POST /get-work-orders returns work orders with location, L3 typology, status, priority (code and name), assignee name and creation date, newest first.",
     "depends_on": [
       "api-create-work-order"
     ],
@@ -220,7 +222,7 @@
     "id": "api-get-work-orders-summary",
     "area": "work-orders",
     "title": "Dashboard summary counts work orders",
-    "user_visible_behavior": "POST /get-work-orders-summary returns the count of work orders per status (all five, zeros included) and the count of open (not Resuelto/Cancelado) work orders per priority (Alta, Media, Baja).",
+    "user_visible_behavior": "POST /get-work-orders-summary returns the count of work orders per status (all five, zeros included) and the count of open (not Resuelto/Cancelado) work orders per priority, keyed by code (HIGH, MEDIUM, LOW) with the name for display.",
     "depends_on": [
       "api-create-work-order"
     ],
