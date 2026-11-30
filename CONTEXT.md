@@ -26,7 +26,10 @@ An immutable record of a status change: timestamp, new status, and the user who 
 Three-level classification of a work order. Level 1 is the kind of request (e.g. Avería), Level 2 the system or area (e.g. Climatización), Level 3 the specific problem (e.g. AC no enfría). Each level belongs to exactly one parent in the level above.
 
 ### Default Priority
-The priority (Baja, Media, Alta) attached to a Level 3 typology. A work order's priority is prefilled from its Level 3 typology; the user can change it.
+The priority attached to a Level 3 typology. A work order's priority is prefilled from its Level 3 typology; the user can change it.
+
+### Priority
+How urgent a work order is. Each priority has a stable **code**, used by code, the API and the MCP, and a Spanish **name**, shown only in the UI: `LOW` → Baja, `MEDIUM` → Media, `HIGH` → Alta. Code never compares or stores priority names.
 
 ### Location (Localización)
 A place in the hotel where work is needed, e.g. "Habitación 214", "Piscina". Locations form a flat list, each with one Location Type.

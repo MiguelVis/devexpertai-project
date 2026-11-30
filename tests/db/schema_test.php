@@ -38,9 +38,9 @@ $expectedStatuses = [
     ['id' => 5, 'name' => 'Cancelado', 'is_closed' => 1, 'sort_order' => 5],
 ];
 $expectedPriorities = [
-    ['id' => 1, 'name' => 'Baja', 'sort_order' => 1],
-    ['id' => 2, 'name' => 'Media', 'sort_order' => 2],
-    ['id' => 3, 'name' => 'Alta', 'sort_order' => 3],
+    ['id' => 1, 'code' => 'LOW', 'name' => 'Baja', 'sort_order' => 1],
+    ['id' => 2, 'code' => 'MEDIUM', 'name' => 'Media', 'sort_order' => 2],
+    ['id' => 3, 'code' => 'HIGH', 'name' => 'Alta', 'sort_order' => 3],
 ];
 $lookupCounts = ['statuses' => 5, 'priorities' => 3];
 
@@ -223,22 +223,28 @@ return [
             assert_same($expected['sort_order'], (int) $row['sort_order'], $label . ' sort_order:');
         }
         assert_same('456E207265736F6C756369C3B36E', $statuses[2]['hex'], 'En resolución is stored as UTF-8:');
-        $priorities = $pdo->query('SELECT id, name, HEX(name) AS hex, sort_order FROM priorities ORDER BY id')->fetchAll();
+        $priorities = $pdo->query('SELECT id, code, HEX(code) AS code_hex, name, HEX(name) AS hex, sort_order FROM priorities ORDER BY id')->fetchAll();
         assert_same(count($expectedPriorities), count($priorities), 'priorities row count:');
         foreach ($expectedPriorities as $i => $expected) {
             $row = $priorities[$i];
             $label = "priorities row {$expected['id']}:";
             assert_same($expected['id'], (int) $row['id'], $label . ' id:');
+            assert_same($expected['code'], $row['code'], $label . ' code:');
+            assert_same(strtoupper(bin2hex($expected['code'])), $row['code_hex'], $label . ' code bytes:');
             assert_same($expected['name'], $row['name'], $label . ' name:');
             assert_same(strtoupper(bin2hex($expected['name'])), $row['hex'], $label . ' name bytes:');
             assert_same($expected['sort_order'], (int) $row['sort_order'], $label . ' sort_order:');
         }
 
         $collations = $pdo->query(
-            "SELECT TABLE_NAME, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()"
-            . " AND COLUMN_NAME = 'name' AND TABLE_NAME IN ('statuses', 'priorities') ORDER BY TABLE_NAME"
+            "SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME), COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()"
+            . " AND COLUMN_NAME IN ('name', 'code') AND TABLE_NAME IN ('statuses', 'priorities') ORDER BY TABLE_NAME, COLUMN_NAME"
         )->fetchAll(PDO::FETCH_KEY_PAIR);
-        assert_same(['priorities' => 'utf8mb4_unicode_ci', 'statuses' => 'utf8mb4_unicode_ci'], $collations, 'Lookup name collation:');
+        assert_same(
+            ['priorities.code' => 'utf8mb4_unicode_ci', 'priorities.name' => 'utf8mb4_unicode_ci', 'statuses.name' => 'utf8mb4_unicode_ci'],
+            $collations,
+            'Lookup name/code collation:'
+        );
 
         // Failing probes only: these writes never succeed, and the schema is re-applied by every test.
         $insertStatus = $pdo->prepare('INSERT INTO statuses (id, name, is_closed, sort_order) VALUES (?, ?, ?, ?)');
@@ -251,13 +257,18 @@ return [
         $expectDbError(1062, fn () => $insertStatus->execute([50, 'Otro', 0, 1]), 'Duplicate status sort_order:');
         $expectDbError(4025, fn () => $insertStatus->execute([51, 'Otro', 2, 51]), 'Status is_closed = 2:');
 
-        $insertPriority = $pdo->prepare('INSERT INTO priorities (id, name, sort_order) VALUES (?, ?, ?)');
+        $insertPriority = $pdo->prepare('INSERT INTO priorities (id, code, name, sort_order) VALUES (?, ?, ?, ?)');
         foreach (['alta', 'Alta ', 'MEDIA'] as $name) {
-            $expectDbError(1062, fn () => $insertPriority->execute([$next, $name, $next]), "Priority look-alike '{$name}':");
+            $expectDbError(1062, fn () => $insertPriority->execute([$next, 'NEW' . $next, $name, $next]), "Priority look-alike '{$name}':");
             $next++;
         }
-        $expectDbError(1062, fn () => $insertPriority->execute([1, 'Otra', 50]), 'Duplicate priority id:');
-        $expectDbError(1062, fn () => $insertPriority->execute([50, 'Otra', 1]), 'Duplicate priority sort_order:');
+        // Codes are unique too, with the same case- and trailing-space-insensitive collation.
+        foreach (['low', 'HIGH ', 'Medium'] as $code) {
+            $expectDbError(1062, fn () => $insertPriority->execute([$next, $code, 'Otra' . $next, $next]), "Priority code look-alike '{$code}':");
+            $next++;
+        }
+        $expectDbError(1062, fn () => $insertPriority->execute([1, 'OTHER', 'Otra', 50]), 'Duplicate priority id:');
+        $expectDbError(1062, fn () => $insertPriority->execute([50, 'OTHER', 'Otra', 1]), 'Duplicate priority sort_order:');
 
         assert_same(5, (int) $pdo->query('SELECT COUNT(*) FROM statuses')->fetchColumn(), 'statuses unchanged:');
         assert_same(3, (int) $pdo->query('SELECT COUNT(*) FROM priorities')->fetchColumn(), 'priorities unchanged:');

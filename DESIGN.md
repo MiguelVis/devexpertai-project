@@ -28,10 +28,10 @@ status:                     # tag background / text, all >= 4.5:1
   En resolución: { background: "#00796B", text: "#ffffff" }
   Resuelto: { background: "#2E7D32", text: "#ffffff" }
   Cancelado: { background: "#455A64", text: "#ffffff" }
-priority:
-  Baja: { background: "#ffffff", text: "#282A35", border: "#282A35" }
-  Media: { background: "#FFC107", text: "#282A35" }
-  Alta: { background: "#C62828", text: "#ffffff" }
+priority:                   # keyed by priority code; the tag shows the name
+  LOW: { name: "Baja", background: "#ffffff", text: "#282A35", border: "#282A35" }
+  MEDIUM: { name: "Media", background: "#FFC107", text: "#282A35" }
+  HIGH: { name: "Alta", background: "#C62828", text: "#ffffff" }
 typography:
   fontFamily: "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
   source: "public/assets/vendor/source-sans-3/SourceSans3-latin.woff2 (local, no CDN), declared in assets/css/fonts.css"
