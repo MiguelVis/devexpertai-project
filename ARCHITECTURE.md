@@ -29,6 +29,8 @@ db/
   schema.sql             drop-and-create schema for all tables (see Database)
                          reserved: seed.sql (db-seed-data)
 mcp/                     reserved: server.php (stdio MCP server)
+spikes/                  throwaway spike scripts, linted by init.sh, never served or used by app code
+  stdio-subprocess/      proc_open stdio child spike (child.php, client.php, run.php); findings in docs/risks-and-open-questions.md
 logs/                    reserved, git-ignored runtime logs
 ```
 

@@ -259,12 +259,20 @@
     "depends_on": [
       "bootstrap-project-skeleton"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Script run on XAMPP PHP exchanges 3 request/response pairs and exits; Task Manager shows no leftover php.exe"
     ],
-    "evidence": [],
-    "notes": "Risk: Windows pipe buffering and blocking reads. Findings recorded in docs/risks-and-open-questions.md."
+    "evidence": [
+      "2026-11-30 implementer, PHP 8.2.0 ZTS x64 CLI: `php spikes/stdio-subprocess/run.php --transport=pipe` -> 3 matching pairs (61/30/19 ms, 'ñandú en la 214' intact), child exit code 0, 'child 23828 gone: yes', exit 0; `--transport=socket` -> 3 pairs (75/0/0 ms), exit code 0, 'child 1692 gone: yes', exit 0.",
+      "`php tests/run.php stdio` -> 14 tests, 0 failures (~9 s): scenarios 1-5 + run.php demo for pipe and socket.",
+      "`./init.sh` -> Syntax check: 20 files, 0 errors; 45 tests, 0 failures; Gate passed; exit 0.",
+      "Measured: pipe stream_select = 1 before any write and 1 at once on a hung child; stream_set_blocking(false) on a pipe = false and fgets still blocks; fstat size 0 -> 21 -> 0 works as a poll; socket stream_select 0 / 1 / 0 after 1004 ms. Hung child timeout 1001-1006 ms then proc_terminate (exit 255, gone); dead child EOF in ~73 ms, exit 3; 256 KiB echo and 1 MiB response intact; SPIKE_TOKEN env reaches the child; parent killed -> child exits in ~0.5 s.",
+      "Negative checks (temporary edits, reverted): child never answers echo -> both round-trip tests FAIL 'timeout after 5 s (reading)', runner exit 1, no php.exe left; stop without proc_terminate -> proc_close blocks until the hung child's 30 s sleep ends, hung-child tests FAIL 'Stopping the hung child took 29.08 s', runner exit 1, no leftover.",
+      "tasklist //FI \"IMAGENAME eq php.exe\" after all runs: none. Task Manager not checked (no interactive desktop); tasklist used.",
+      "2026-11-30 independent validator: accept. Re-ran on PHP 8.2.0 CLI: run.php --transport=pipe (PID 25444, 3 pairs 76/17/34 ms, exit code 0, gone: yes, exit 0) and --transport=socket (PID 26116, 62/0/0 ms, exit 0); `php tests/run.php stdio` 14/0 (8.8 s); `./init.sh` 20 files 0 syntax errors, 45 tests 0 failures, Gate passed. Independent probes: pipe select=1 before write, set_blocking(false)=false; socket select=0 after 1010 ms; hung child timeout ~1.0 s then terminate (255, PID gone) on both transports; proc_close without terminate blocked 3.08 s on a 3 s sleeping child; dead child EOF in 85 ms, exit 3; parent killed -> child gone in ~0.5 s on both transports; no php.exe afterwards. tasklist accepted in place of the Task Manager check (same process table, automated). mod_php proc_open out of scope, open risk for ai-agent-loop. Low notes: CONSTRAINTS reason attributes SystemRoot loss to the spike; 'deadline on every write' effectively rules out pipes; stderr temp file is left behind if the parent is killed."
+    ],
+    "notes": "Risk: Windows pipe buffering and blocking reads. Findings recorded in docs/risks-and-open-questions.md. Recommendation: socket descriptors with stream_select deadlines. Open risk for ai-agent-loop: proc_open from Apache mod_php untested (PHP_BINARY is not php.exe there; needs a configured CLI path)."
   },
   {
     "id": "mcp-server-handshake",

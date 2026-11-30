@@ -69,5 +69,5 @@ Serving (decided in `bootstrap-project-skeleton`, see `ARCHITECTURE.md`): only `
 ## Constraints
 
 - No dependencies beyond W3.CSS and the vendored Material Symbols and Source Sans 3 fonts (approved 2026-11-27): the HTTP client (cURL extension), the JSON-RPC and MCP handling, and routing are all hand-written.
-- The `proc_open` subprocess handling for the stdio MCP has to work on Windows (XAMPP PHP).
+- The `proc_open` subprocess handling for the stdio MCP has to work on Windows (XAMPP PHP): proven on the CLI by `spike-stdio-subprocess-windows` (socket descriptors, deadlines, terminate in `finally`); see "Spike findings: stdio subprocess on Windows" in `docs/risks-and-open-questions.md`.
 - DevExpert keys expire and have a weekly quota, so evaluation runs consume that quota.
