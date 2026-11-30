@@ -22,12 +22,12 @@ colors:
   border: "#cfd8dc"
   muted: "#5f6b7a"
   danger: "#C62828"
-status:                     # tag background / text, all >= 4.5:1
-  Pendiente: { background: "#616161", text: "#ffffff" }
-  Asignado: { background: "#1976D2", text: "#ffffff" }
-  En resolución: { background: "#00796B", text: "#ffffff" }
-  Resuelto: { background: "#2E7D32", text: "#ffffff" }
-  Cancelado: { background: "#455A64", text: "#ffffff" }
+status:                     # keyed by status code; the tag shows the name. Background / text, all >= 4.5:1
+  PENDING: { name: "Pendiente", background: "#616161", text: "#ffffff" }
+  ASSIGNED: { name: "Asignado", background: "#1976D2", text: "#ffffff" }
+  SOLVING: { name: "En resolución", background: "#00796B", text: "#ffffff" }
+  SOLVED: { name: "Resuelto", background: "#2E7D32", text: "#ffffff" }
+  CANCELLED: { name: "Cancelado", background: "#455A64", text: "#ffffff" }
 priority:                   # keyed by priority code; the tag shows the name
   LOW: { name: "Baja", background: "#ffffff", text: "#282A35", border: "#282A35" }
   MEDIUM: { name: "Media", background: "#FFC107", text: "#282A35" }

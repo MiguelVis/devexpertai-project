@@ -54,9 +54,10 @@
       "2026-11-27 CR ./init.sh -> 'Syntax check: 16 files, 0 errors', '31 tests, 0 failures', '== Gate passed ==', exit 0. init.sh unchanged (git mode 100755, LF). tasklist: no php.exe running. hm_db_schema left with statuses 5, priorities 3, work_orders 0, users 0. Only hm_db_schema touched; git status shows no config/config.php or config/mysql.cnf.",
       "2026-11-27 independent validator (CR statuses/priorities): accept. ./init.sh -> 16 files 0 syntax errors, 31 tests 0 failures, gate passed. mysql client apply x2 on hm_db_schema OK/OK, 12 tables; statuses 1-5 / priorities 1-3 with exact names, is_closed only 4 and 5, sort_order = id, 'En resolución' HEX 456E207265736F6C756369C3B36E; only 5 CHECKs; 4 INT UNSIGNED NOT NULL FKs RESTRICT/RESTRICT, no text status/priority columns, no ix_work_orders_status. Probes: L3 with valid L2 and default_priority_id 9 -> 1452 fk_level3_typologies_default_priority_id; omitted default_priority_id / status_id (non-strict -> 0) -> 1452; history status_id 6 -> 1452; 'En resolucion'/'ALTA' -> 1062; deleting a referenced status/priority -> 1451. php tests/run.php db 11/0; no-config SKIP reproduced in-process. Scope: only the db-schema entry and an appended PROGRESS section; no secrets; only hm_db_schema touched; no php.exe left. Nit (not fixed): ')ENGINE' missing space in level3_typologies.",
       "2026-11-30 independent validator (CR2 priority code): accept. ./init.sh exit 0 (16 files 0 syntax errors, 31 tests 0 failures). schema.sql applied x2 on hm_priority_code OK/OK, 12 tables; priorities 1 LOW/Baja, 2 MEDIUM/Media, 3 HIGH/Alta byte-exact, code varchar(10) NOT NULL utf8mb4_unicode_ci UNIQUE uq_priorities_code; statuses and the 4 RESTRICT FKs to priorities.id/statuses.id unchanged, 5 CHECKs. Probes: low/'HIGH '/Medium/lów/HÍGH/LOW -> 1062, NULL code -> 1048, URGENT accepted, L3 default_priority_id 4 -> 1452, delete/re-key referenced priority -> 1451. Mutations (code value, dropped uq_priorities_code) each fail schema_test. No secrets, SQL format rules held, only hm_priority_code touched, no php.exe left.",
-      "2026-11-30 follow-ups after accept: collation assertion extended to priorities.code; ./init.sh exit 0 (16 files, 31 tests, 0 failures)."
+      "2026-11-30 follow-ups after accept: collation assertion extended to priorities.code; ./init.sh exit 0 (16 files, 31 tests, 0 failures).",
+      "2026-11-30 independent validator (CR3 status code): accept. ./init.sh exit 0 (31 tests 0 failures). schema.sql applied x2 on hm_status_code OK/OK, 12 tables; statuses 1 PENDING/Pendiente, 2 ASSIGNED/Asignado, 3 SOLVING/En resolución (...C3B36E), 4 SOLVED/Resuelto, 5 CANCELLED/Cancelado byte-exact, is_closed 0,0,0,1,1, sort_order=id; code varchar(10) NOT NULL utf8mb4_unicode_ci UNIQUE uq_statuses_code; priorities and the 4 RESTRICT FKs to statuses.id/priorities.id unchanged. Probes: pending/'SOLVING '/Cancelled/PENDÍNG/sólved/ASSIGNED -> 1062, NULL code -> 1048, REOPENED accepted. Mutations (code value, dropped uq_statuses_code, utf8mb4_bin code, is_closed) each fail schema_test. Docs consistent, SQL format rules held, no secrets, only hm_status_code touched (clean schema re-applied), no php.exe left."
     ],
-    "notes": "2026-11-27 REOPENED by user change request (accepted in d1e7bbb, not published): status and priority move to lookup tables statuses/priorities with integer FKs, replacing the VARCHAR columns and CHECKs; see docs/specs/db-schema.md Change Request. Evidence before the 'CR implementation' entries predates the change. CR implemented and self-verified 2026-11-27, then accepted by the independent validator on 2026-11-27. Source: docs/domain-model.md. Users have an is_service_account flag. Status and priority values in Spanish per CONTEXT.md. Accepted by the independent validator on 2026-11-27. Validator verdict 'revise' (2026-11-27) addressed: startup docs/init.sh now state that a missing hm_* database makes the gate fail (not skip), and the CHECKs compare bytes. Superseded (CR 2026-11-27): 'Deviation from spec: status/priority CHECKs use CAST(col AS BINARY)'; those CHECKs and columns no longer exist. Not run: ./init.sh with config/config.php actually absent (rename denied); guard proven in-process instead. 2026-11-30 user change (branch change/priority-code): priorities gained a unique code (LOW, MEDIUM, HIGH) used by code and API; name is UI display text only. See docs/specs/db-schema.md Change Request 2."
+    "notes": "2026-11-27 REOPENED by user change request (accepted in d1e7bbb, not published): status and priority move to lookup tables statuses/priorities with integer FKs, replacing the VARCHAR columns and CHECKs; see docs/specs/db-schema.md Change Request. Evidence before the 'CR implementation' entries predates the change. CR implemented and self-verified 2026-11-27, then accepted by the independent validator on 2026-11-27. Source: docs/domain-model.md. Users have an is_service_account flag. Status and priority values in Spanish per CONTEXT.md. Accepted by the independent validator on 2026-11-27. Validator verdict 'revise' (2026-11-27) addressed: startup docs/init.sh now state that a missing hm_* database makes the gate fail (not skip), and the CHECKs compare bytes. Superseded (CR 2026-11-27): 'Deviation from spec: status/priority CHECKs use CAST(col AS BINARY)'; those CHECKs and columns no longer exist. Not run: ./init.sh with config/config.php actually absent (rename denied); guard proven in-process instead. 2026-11-30 user change (branch change/priority-code): priorities gained a unique code (LOW, MEDIUM, HIGH) used by code and API; name is UI display text only. See docs/specs/db-schema.md Change Request 2. 2026-11-30 user change (branch change/status-code): statuses gained a unique code (PENDING, ASSIGNED, SOLVING, SOLVED, CANCELLED) the same way. See Change Request 3."
   },
   {
     "id": "db-seed-data",
@@ -173,7 +174,7 @@
     "id": "api-create-work-order",
     "area": "work-orders",
     "title": "Create a validated work order with initial status history",
-    "user_visible_behavior": "POST /create-work-order saves a work order with creator from the token, validated location/L3 typology/assignee, priority code LOW/MEDIUM/HIGH (L3 default unless provided; unknown codes rejected), status Asignado if assigned else Pendiente, and writes the first status history entry.",
+    "user_visible_behavior": "POST /create-work-order saves a work order with creator from the token, validated location/L3 typology/assignee, priority code LOW/MEDIUM/HIGH (L3 default unless provided; unknown codes rejected), status ASSIGNED (Asignado) if assigned else PENDING (Pendiente), and writes the first status history entry.",
     "depends_on": [
       "api-location-catalog",
       "api-typology-catalog",
@@ -192,7 +193,7 @@
     "id": "api-get-work-orders",
     "area": "work-orders",
     "title": "List work orders newest first",
-    "user_visible_behavior": "POST /get-work-orders returns work orders with location, L3 typology, status, priority (code and name), assignee name and creation date, newest first.",
+    "user_visible_behavior": "POST /get-work-orders returns work orders with location, L3 typology, status (code and name), priority (code and name), assignee name and creation date, newest first.",
     "depends_on": [
       "api-create-work-order"
     ],
@@ -222,7 +223,7 @@
     "id": "api-get-work-orders-summary",
     "area": "work-orders",
     "title": "Dashboard summary counts work orders",
-    "user_visible_behavior": "POST /get-work-orders-summary returns the count of work orders per status (all five, zeros included) and the count of open (not Resuelto/Cancelado) work orders per priority, keyed by code (HIGH, MEDIUM, LOW) with the name for display.",
+    "user_visible_behavior": "POST /get-work-orders-summary returns the count of work orders per status, keyed by code (all five, zeros included), and the count of open (not SOLVED/CANCELLED) work orders per priority, keyed by code (HIGH, MEDIUM, LOW); each with the name for display.",
     "depends_on": [
       "api-create-work-order"
     ],
@@ -481,7 +482,7 @@
     "id": "api-update-work-order",
     "area": "work-orders",
     "title": "Update a work order enforcing lifecycle rules",
-    "user_visible_behavior": "POST /update-work-order changes editable fields and status following the guided lifecycle; closed orders are rejected; each status change writes a history entry.",
+    "user_visible_behavior": "POST /update-work-order changes editable fields and status (sent as a status code) following the guided lifecycle; closed orders are rejected; each status change writes a history entry.",
     "depends_on": [
       "api-get-work-order"
     ],

@@ -31,11 +31,11 @@ $expectedTables = [
 
 // Fixed lookup rows inserted by db/schema.sql (ids are a contract for the seed and the API).
 $expectedStatuses = [
-    ['id' => 1, 'name' => 'Pendiente', 'is_closed' => 0, 'sort_order' => 1],
-    ['id' => 2, 'name' => 'Asignado', 'is_closed' => 0, 'sort_order' => 2],
-    ['id' => 3, 'name' => 'En resolución', 'is_closed' => 0, 'sort_order' => 3],
-    ['id' => 4, 'name' => 'Resuelto', 'is_closed' => 1, 'sort_order' => 4],
-    ['id' => 5, 'name' => 'Cancelado', 'is_closed' => 1, 'sort_order' => 5],
+    ['id' => 1, 'code' => 'PENDING', 'name' => 'Pendiente', 'is_closed' => 0, 'sort_order' => 1],
+    ['id' => 2, 'code' => 'ASSIGNED', 'name' => 'Asignado', 'is_closed' => 0, 'sort_order' => 2],
+    ['id' => 3, 'code' => 'SOLVING', 'name' => 'En resolución', 'is_closed' => 0, 'sort_order' => 3],
+    ['id' => 4, 'code' => 'SOLVED', 'name' => 'Resuelto', 'is_closed' => 1, 'sort_order' => 4],
+    ['id' => 5, 'code' => 'CANCELLED', 'name' => 'Cancelado', 'is_closed' => 1, 'sort_order' => 5],
 ];
 $expectedPriorities = [
     ['id' => 1, 'code' => 'LOW', 'name' => 'Baja', 'sort_order' => 1],
@@ -211,12 +211,14 @@ return [
 
     'statuses and priorities hold exactly the fixed byte-exact rows and reject look-alikes (1062)' => function () use ($fresh, $expectDbError, $expectedStatuses, $expectedPriorities): void {
         $pdo = $fresh();
-        $statuses = $pdo->query('SELECT id, name, HEX(name) AS hex, is_closed, sort_order FROM statuses ORDER BY id')->fetchAll();
+        $statuses = $pdo->query('SELECT id, code, HEX(code) AS code_hex, name, HEX(name) AS hex, is_closed, sort_order FROM statuses ORDER BY id')->fetchAll();
         assert_same(count($expectedStatuses), count($statuses), 'statuses row count:');
         foreach ($expectedStatuses as $i => $expected) {
             $row = $statuses[$i];
             $label = "statuses row {$expected['id']}:";
             assert_same($expected['id'], (int) $row['id'], $label . ' id:');
+            assert_same($expected['code'], $row['code'], $label . ' code:');
+            assert_same(strtoupper(bin2hex($expected['code'])), $row['code_hex'], $label . ' code bytes:');
             assert_same($expected['name'], $row['name'], $label . ' name:');
             assert_same(strtoupper(bin2hex($expected['name'])), $row['hex'], $label . ' name bytes:');
             assert_same($expected['is_closed'], (int) $row['is_closed'], $label . ' is_closed:');
@@ -241,21 +243,26 @@ return [
             . " AND COLUMN_NAME IN ('name', 'code') AND TABLE_NAME IN ('statuses', 'priorities') ORDER BY TABLE_NAME, COLUMN_NAME"
         )->fetchAll(PDO::FETCH_KEY_PAIR);
         assert_same(
-            ['priorities.code' => 'utf8mb4_unicode_ci', 'priorities.name' => 'utf8mb4_unicode_ci', 'statuses.name' => 'utf8mb4_unicode_ci'],
+            ['priorities.code' => 'utf8mb4_unicode_ci', 'priorities.name' => 'utf8mb4_unicode_ci', 'statuses.code' => 'utf8mb4_unicode_ci', 'statuses.name' => 'utf8mb4_unicode_ci'],
             $collations,
             'Lookup name/code collation:'
         );
 
         // Failing probes only: these writes never succeed, and the schema is re-applied by every test.
-        $insertStatus = $pdo->prepare('INSERT INTO statuses (id, name, is_closed, sort_order) VALUES (?, ?, ?, ?)');
+        $insertStatus = $pdo->prepare('INSERT INTO statuses (id, code, name, is_closed, sort_order) VALUES (?, ?, ?, ?, ?)');
         $next = 10;
         foreach (['pendiente', 'PENDIENTE', 'En resolucion', 'En resolución ', 'Pendiente '] as $name) {
-            $expectDbError(1062, fn () => $insertStatus->execute([$next, $name, 0, $next]), "Status look-alike '{$name}':");
+            $expectDbError(1062, fn () => $insertStatus->execute([$next, 'NEW' . $next, $name, 0, $next]), "Status look-alike '{$name}':");
             $next++;
         }
-        $expectDbError(1062, fn () => $insertStatus->execute([1, 'Otro', 0, 50]), 'Duplicate status id:');
-        $expectDbError(1062, fn () => $insertStatus->execute([50, 'Otro', 0, 1]), 'Duplicate status sort_order:');
-        $expectDbError(4025, fn () => $insertStatus->execute([51, 'Otro', 2, 51]), 'Status is_closed = 2:');
+        // Codes are unique too, with the same case- and trailing-space-insensitive collation.
+        foreach (['pending', 'SOLVING ', 'Cancelled'] as $code) {
+            $expectDbError(1062, fn () => $insertStatus->execute([$next, $code, 'Otro' . $next, 0, $next]), "Status code look-alike '{$code}':");
+            $next++;
+        }
+        $expectDbError(1062, fn () => $insertStatus->execute([1, 'OTHER', 'Otro', 0, 50]), 'Duplicate status id:');
+        $expectDbError(1062, fn () => $insertStatus->execute([50, 'OTHER', 'Otro', 0, 1]), 'Duplicate status sort_order:');
+        $expectDbError(4025, fn () => $insertStatus->execute([51, 'OTHER', 'Otro', 2, 51]), 'Status is_closed = 2:');
 
         $insertPriority = $pdo->prepare('INSERT INTO priorities (id, code, name, sort_order) VALUES (?, ?, ?, ?)');
         foreach (['alta', 'Alta ', 'MEDIA'] as $name) {

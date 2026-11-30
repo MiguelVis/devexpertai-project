@@ -5,7 +5,7 @@
 - `id`: db-schema
 - `area`: data
 - `depends_on`: bootstrap-project-skeleton (accepted 2026-11-17)
-- `status`: not_started (at original planning); accepted 2026-11-27 (commit d1e7bbb, unpublished); reopened `in_progress` 2026-11-27 by the Change Request below, accepted again 2026-11-27 (ee660ed) and merged in PR #2 (caaa7cc); Change Request 2 (priority code) accepted 2026-11-30 on branch `change/priority-code`
+- `status`: not_started (at original planning); accepted 2026-11-27 (commit d1e7bbb, unpublished); reopened `in_progress` 2026-11-27 by the Change Request below, accepted again 2026-11-27 (ee660ed) and merged in PR #2 (caaa7cc); Change Request 2 (priority code) accepted 2026-11-30 and merged in PR #3 (288b876); Change Request 3 (status code) on branch `change/status-code`, 2026-11-30
 - `source`: `feature_list.json`
 
 ## Change Request (2026-11-27)
@@ -77,6 +77,16 @@ User decision: priorities get a `code` attribute, the stable value referenced in
 - Statuses are unchanged in this request.
 - Tests: `tests/db/schema_test.php` checks each priority's code byte-exact and rejects look-alike codes.
 - Docs: `CONTEXT.md` (new Priority entry), `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (priority tag tokens keyed by code) and the priority wording of later API features in `feature_list.json`.
+
+## Change Request 3 (2026-11-30): status code
+
+User decision: statuses get the same `code` treatment as priorities (Change Request 2). Values (code → name): `PENDING` → Pendiente, `ASSIGNED` → Asignado, `SOLVING` → En resolución, `SOLVED` → Resuelto, `CANCELLED` → Cancelado.
+
+- `statuses` gains `code VARCHAR(10) NOT NULL` with `uq_statuses_code UNIQUE (code)`, in the table collation `utf8mb4_unicode_ci`, so look-alike codes (`pending`, `SOLVING `, `Cancelled`) are rejected as duplicates (1062).
+- `db/schema.sql` inserts the codes with the fixed rows. `is_closed`, `sort_order` and the ids are unchanged.
+- Foreign keys are unchanged: `work_orders.status_id` and `work_order_status_history.status_id` still reference `statuses.id`. PHP, the API and the MCP refer to statuses by `code`; the UI shows `name`. Domain docs keep the Spanish names as domain language.
+- Tests: `tests/db/schema_test.php` checks each status code byte-exact, rejects look-alike codes and checks the `statuses.code` collation.
+- Docs: `CONTEXT.md` (Status entry), `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (status tag tokens keyed by code) and the status wording of the create, list, summary and update API features in `feature_list.json`.
 
 ## Goal
 
