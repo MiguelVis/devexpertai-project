@@ -84,13 +84,21 @@
     "depends_on": [
       "bootstrap-project-skeleton"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "curl GET returns 405 JSON error; unknown endpoint returns 404 JSON error",
       "Test script covers both cases"
     ],
-    "evidence": [],
-    "notes": "No framework. Define the single error response shape here and reuse it everywhere."
+    "evidence": [
+      "2026-11-30 php tests/run.php api -> 17 tests, 0 failures (5 endpoint_resolver: /api and /devexpertai/api bases, PATH_INFO form, base-only '', invalid paths incl. /api/Login, /api/login/, /api/a/b, /api/x.json, /api/%2e%2e, /api/a--b, missing SCRIPT_NAME; 10 router in-process: 405 for GET/HEAD/PUT/DELETE/OPTIONS/PATCH/post/'' with Allow: POST before 404, 404 before 400, 400 for {bad/[]/[1]/\"x\"/1/null/true/trailing garbage/invalid UTF-8 with handler not called, 200 echo {\"a\":\"En resolución\"} unescaped, empty/whitespace body -> [] and [] -> {}, Request headers (Authorization, Content-Type), ApiError 422 with fields and 404 without fields key, 500 for RuntimeException('secret detail')/list return/JsonException with no leak, exactly one log line 'API <endpoint>: <Class>' without the body, invalid route keys -> InvalidArgumentException, routes.php ships []; 2 http over php -S: GET/PUT/DELETE/OPTIONS /api/login 405 exact body + Allow + three headers, GET unknown 405, POST unknown/base/Login/a/b/index.php/x/?x=1 404 exact body, {bad and empty body to unknown -> 404, GET / 200).",
+      "2026-11-30 php tests/run.php serving -> 1 test, 0 failures (POST /api/ now expects 404 NOT_FOUND JSON).",
+      "2026-11-30 ./init.sh -> 'Syntax check: 25 files, 0 errors', '48 tests, 0 failures', '== Gate passed ==' (DB tests against hm_api_post_json_router).",
+      "2026-11-30 manual smoke, php -S 127.0.0.1:8103 -t public (requests sent with the tests/lib/dev_server.php http_request helper because curl was denied by session permissions): GET, PUT, DELETE, OPTIONS /api/login -> 'HTTP/1.1 405 Method Not Allowed', 'Content-Type: application/json; charset=utf-8', 'Allow: POST', {\"error\":{\"code\":\"METHOD_NOT_ALLOWED\",\"message\":\"Método no permitido. Usa POST.\"}} (GET also showed Cache-Control: no-store, X-Content-Type-Options: nosniff); POST {} /api/no-such-endpoint, POST /api/, POST /api/index.php/no-such-endpoint, POST {bad /api/no-such-endpoint -> 'HTTP/1.1 404 Not Found', JSON content type, {\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Endpoint no encontrado.\"}}; GET / -> 200.",
+      "2026-11-30 php -S fallback probe (temporary scratch docroot, started/stopped with start_dev_server, removed): /api/login -> SCRIPT_NAME /api/index.php, REQUEST_URI /api/login, resolved 'login'; /api/get-level-1-typologies?x=1 -> 'get-level-1-typologies'; /api/index.php/login -> 'login'; /api/a/b -> null; /api/ -> ''. No php -S router script needed.",
+      "Scenario 6 (XAMPP Alias, mod_rewrite): not run (post-merge; the Alias points at the main checkout and XAMPP must not be changed).",
+      "2026-11-30 independent validator: accept. Re-ran ./init.sh -> 'Syntax check: 25 files, 0 errors', '48 tests, 0 failures', '== Gate passed =='. Own smokes on php -S 127.0.0.1:8103 -t public (curl denied; PHP stream client from a separate throwaway script): GET/PUT/DELETE/OPTIONS/HEAD /api/login -> 405 + Allow: POST + JSON/no-store/nosniff + exact METHOD_NOT_ALLOWED body; GET unknown -> 405; POST /api/no-such-endpoint, /api/, /api, /api/Login, /api/a/b, /api/index.php/no-such-endpoint, /api/index.php, /api/login/ -> 404 exact NOT_FOUND body; POST {bad to unknown -> 404; GET / -> 200. In-process probe with /devexpertai/api base: 600-deep nesting and BOM body -> 400; non-array return and TypeError -> 500, one log line, no leak. Scope OK; serving_test.php change is the narrow change the spec lists. Low, non-blocking notes: ApiError with non-UTF-8 message escapes dispatch (front controller still returns 500, logged as 'API bootstrap'); ApiError status not range-checked; numeric-key object body decodes to a list; BOM body -> 400. Scenario 6 still post-merge."
+    ],
+    "notes": "No framework. Define the single error response shape here and reuse it everywhere. 2026-11-30 implemented and self-verified (passing, not accepted): src/Api/{ApiError,Request,Response,EndpointResolver,Router}.php, src/Api/routes.php (empty), thin public/api/index.php, public/api/.htaccess (base detection). Spec defaults taken: POST /api/ is 404, empty body = {}, no Content-Type check, UPPER_SNAKE codes. Curl was denied in the implementer session, so the 8103 smokes used PHP's HTTP stream client; the validator may re-run them with curl."
   },
   {
     "id": "api-login",

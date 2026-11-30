@@ -11,8 +11,13 @@
 #   5. Restart Apache from the XAMPP Control Panel.
 #   6. Open http://localhost/devexpertai/ and run
 #        curl -s -X POST -d '{}' http://localhost/devexpertai/api/
+#      It must answer the API's 404 JSON error (the base is not an endpoint):
+#        {"error":{"code":"NOT_FOUND","message":"Endpoint no encontrado."}}
 #
 # Only public/ is exposed; src/, config/, tests/ and db/ stay outside the web root.
+# Clean API URLs (api/<endpoint>) use public/api/.htaccess and need mod_rewrite loaded
+# (default in XAMPP) plus AllowOverride All below. Without mod_rewrite only the form
+# api/index.php/<endpoint> works.
 
 Alias /devexpertai "<PROJECT_ROOT>/public"
 

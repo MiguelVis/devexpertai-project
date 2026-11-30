@@ -46,6 +46,7 @@ The PHP backend runs the agent loop; see [ADR 0001](adr/0001-php-backend-runs-ag
 
 - `POST /login` checks the username and password (`password_hash` / `password_verify`) and returns a random token stored server-side with an expiry. Every other endpoint requires the token. All endpoints are POST.
 - `POST /logout` revokes the token. Expired tokens are rejected.
+- Routing, the POST-only rule and the single JSON error shape `{"error":{"code","message"[,"fields"]}}` are implemented once in `App\Api\Router` (feature `api-post-json-router`); endpoints are URLs `api/<endpoint>` registered in `src/Api/routes.php`. See `ARCHITECTURE.md` API for codes, statuses and check order.
 - There is one role: any valid user token can call every endpoint. Per-endpoint permissions are deferred.
 - The service account token can only be used for the read endpoints the MCP needs (a minimal safeguard, not a role system).
 

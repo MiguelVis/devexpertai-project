@@ -7,7 +7,8 @@ Plain PHP 8 (no frameworks, no Composer), MySQL/MariaDB, static HTML + W3.CSS + 
 ```
 public/                  web root: the ONLY folder served over HTTP
   index.html             frontend entry page (placeholder for now)
-  api/index.php          API entry point (placeholder JSON; routing arrives with api-post-json-router)
+  api/index.php          API front controller (thin: bootstrap + App\Api\Router, see API)
+  api/.htaccess          Apache rewrite of api/<endpoint> to api/index.php (base detected, no RewriteBase)
   assets/vendor/w3css/   vendored, unmodified W3.CSS 5.01 + SOURCE.txt
   assets/vendor/material-symbols/  vendored, unmodified Material Symbols Outlined font + LICENSE + SOURCE.txt
   assets/vendor/source-sans-3/     vendored, unmodified Source Sans 3 (latin, variable weight) + OFL.txt + SOURCE.txt
@@ -17,6 +18,8 @@ public/                  web root: the ONLY folder served over HTTP
 src/                     PHP application code, namespace App\ -> src/
   bootstrap.php          APP_ROOT, error settings, App\ autoloader
   Config.php             App\Config: loads config/config.php
+  Api/                   API core: Router, EndpointResolver, Request, Response, ApiError
+  Api/routes.php         route table: endpoint name => handler (the only place endpoints are registered)
 config/
   config.example.php     committed template; config/config.php is the git-ignored real file
   apache.conf.example    committed XAMPP Alias snippet; config/apache.conf is git-ignored
@@ -67,7 +70,23 @@ Both serve the same `public/` folder:
 
 Because the app lives at `/` in one mode and `/devexpertai/` in the other, the frontend uses **relative URLs only** (`assets/...`, `api/...`).
 
-Note for `api-post-json-router`: clean `/api/<endpoint>` URLs need a rewrite. Under an Apache `Alias` an `.htaccess` rewrite needs `RewriteBase` (or base detection), and `php -S` needs a router script.
+Clean API URLs (`api/<endpoint>`) work in both modes without a `php -S` router script:
+
+- **`php -S`**: a non-existent extension-less path under `/api/` falls back to `api/index.php` (directory-index lookup) with `SCRIPT_NAME=/api/index.php` and the original `REQUEST_URI` (verified 2026-11-30). Paths with an extension (`/api/x.json`) get the built-in server's own HTML 404; endpoint names never contain dots.
+- **Apache**: `public/api/.htaccess` rewrites non-file paths to `<base>/index.php`, detecting the base from `REQUEST_URI` (no `RewriteBase`), so it works under the Alias. Needs `mod_rewrite` and `AllowOverride All`; without `mod_rewrite` only the PATH_INFO form `api/index.php/<endpoint>` works.
+
+## API
+
+Established by feature `api-post-json-router` (spec `docs/specs/api-post-json-router.md`).
+
+- **Front controller.** `public/api/index.php` requires the bootstrap, builds `App\Api\Router` from `src/Api/routes.php` and sends `dispatch($method, $_SERVER, php://input)`. An exception during construction still yields the 500 error shape. It does not load `App\Config`.
+- **Router** (`App\Api\Router::dispatch(string $method, array $server, string $rawBody): Response`) is pure (no globals, no output), so tests run in-process. Check order: method (exactly `POST`, else 405 + `Allow: POST`) → endpoint (else 404) → body (else 400) → handler. Route keys are validated at construction (`InvalidArgumentException`).
+- **Endpoint names** match `^[a-z0-9]+(-[a-z0-9]+)*$`, case-sensitive. `App\Api\EndpointResolver` derives the base from `SCRIPT_NAME` minus `/index.php` (`/api` or `/devexpertai/api`) and accepts `<base>/<name>` and `<base>/index.php/<name>`; query strings are ignored; anything else (trailing slash, `/`, `%`, `.`, uppercase, base only) is 404.
+- **Body.** Empty or whitespace-only = `{}`; otherwise it must be a JSON object (`[]`, scalars, `null`, malformed → 400). Content-Type is not checked.
+- **Handlers.** `'<name>' => static fn (App\Api\Request $r): array => [...]` in `src/Api/routes.php`. `Request` has `method`, `endpoint`, `body` (array) and `headers` (lower-case map from `HTTP_*`, `CONTENT_TYPE`, `CONTENT_LENGTH`; `header($name)`). Handlers return an associative array (sent as a JSON object; `[]` → `{}`; lists go under a named key; a list return is a 500) and signal expected failures by throwing `App\Api\ApiError(int $status, string $code, string $message, array $fields = [])`.
+- **Success:** 200 with the handler's object. **Error:** `{"error":{"code":"<UPPER_SNAKE>","message":"<Spanish, UI-safe>"}}`, plus optional `"fields":{"<field>":"<message>"}` inside `error` for validation errors. Router codes: 405 `METHOD_NOT_ALLOWED` (`Método no permitido. Usa POST.`), 404 `NOT_FOUND` (`Endpoint no encontrado.`), 400 `INVALID_JSON` (`El cuerpo de la petición debe ser un objeto JSON.`), 500 `INTERNAL_ERROR` (`Error interno del servidor.`).
+- **Headers** on every response: `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. JSON uses `JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR`; encoding failures become 500.
+- **Logging.** Only unexpected throwables (500) are logged, one `error_log` line: `API <endpoint>: <Class>: <message> at <file>:<line>`. Request bodies and headers are never logged; exception details never reach the response.
 
 ## Verification
 
