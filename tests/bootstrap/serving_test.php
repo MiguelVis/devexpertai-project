@@ -17,14 +17,14 @@ return [
             assert_same(200, $css['status'], 'GET w3.css:');
             assert_contains('W3.CSS 5.01', $css['body']);
 
+            // The API base is not an endpoint: the router answers with its 404 JSON error.
             $api = http_request('POST', "{$base}/api/", '{}');
-            assert_same(200, $api['status'], 'POST /api/:');
+            assert_same(404, $api['status'], 'POST /api/:');
             $type = (string) http_header($api['headers'], 'Content-Type');
             assert_true(str_starts_with($type, 'application/json'), "Content-Type was '{$type}'.");
             $json = json_decode($api['body'], true);
             assert_true(is_array($json), 'API body is not a JSON object.');
-            assert_same(true, $json['ok'] ?? null);
-            assert_same('hotel-maintenance-api', $json['service'] ?? null);
+            assert_same('NOT_FOUND', $json['error']['code'] ?? null);
         } finally {
             stop_dev_server($server);
         }

@@ -1,0 +1,11 @@
+# Clean API URLs under Apache: /<base>/api/<endpoint> -> index.php.
+# The base is detected (no RewriteBase), so this works at /api/ and under the /devexpertai Alias.
+# REQUEST_URI keeps the original path; App\Api\EndpointResolver reads the endpoint from it.
+# Without mod_rewrite, the PATH_INFO form api/index.php/<endpoint> still works.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI}::$0 ^(/.+)/(.*)::\2$
+    RewriteRule .* - [E=API_BASE:%1]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ %{ENV:API_BASE}/index.php [L]
+</IfModule>
