@@ -17,7 +17,7 @@ The authenticated user who saved the work order. Set by the system, never inferr
 The user responsible for resolving a work order. Optional. Set manually or by AI Prefill when the description names a user or the creator self-assigns ("asígnamelo").
 
 ### Status
-Lifecycle position of a work order: Pendiente, Asignado, En resolución, Resuelto, Cancelado. Resuelto and Cancelado are **closed** statuses.
+Lifecycle position of a work order: Pendiente, Asignado, En resolución, Resuelto, Cancelado. Resuelto and Cancelado are **closed** statuses. Each status has a stable **code**, used by code, the API and the MCP, and its Spanish **name**, shown only in the UI: `PENDING` → Pendiente, `ASSIGNED` → Asignado, `SOLVING` → En resolución, `SOLVED` → Resuelto, `CANCELLED` → Cancelado. Code never compares or stores status names. Docs keep using the Spanish names as domain language.
 
 ### Status History Entry
 An immutable record of a status change: timestamp, new status, and the user who caused it.

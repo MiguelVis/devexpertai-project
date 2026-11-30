@@ -7,7 +7,7 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) on branch `change/priority-code`, 2026-11-30.
+- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) merged in PR #3, 2026-11-30. Change Request 3 (status code) on branch `change/status-code`, 2026-11-30.
 - Current next ready feature: `db-seed-data`
 - Current blocker: none
 - Last verified at: 2026-11-30 (`./init.sh` exit 0, 16 PHP files, 31 tests, 0 failures)
@@ -140,3 +140,11 @@
 - Completed: `priorities.code` (`LOW`, `MEDIUM`, `HIGH`, unique) in `db/schema.sql`; `tests/db/schema_test.php` checks the codes and rejects look-alike codes; docs updated (`CONTEXT.md`, `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md`, `docs/specs/db-schema.md` Change Request 2) and the priority wording of `db-seed-data`, the typology, create, list and summary API features in `feature_list.json`.
 - Verification run: `./init.sh` exit 0 (16 files, 31 tests, 0 failures); schema applied to `hm_priority_code`. Independent validator: **accept** (evidence in the `db-schema` entry of `feature_list.json`). Follow-ups applied: collation test covers `priorities.code`, spec status line updated.
 - Next best step: statuses get the same code treatment (pending user values); then `db-seed-data`.
+
+### Session 006 (change: status code)
+
+- Date: 2026-11-30
+- Goal: user change to `db-schema`: statuses get a stable `code` used internally, like priorities; `name` is UI display text only.
+- Completed: `statuses.code` (`PENDING`, `ASSIGNED`, `SOLVING`, `SOLVED`, `CANCELLED`, unique) in `db/schema.sql`; `tests/db/schema_test.php` checks the codes, rejects look-alike codes and checks the code collation; docs updated (`CONTEXT.md`, `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md`, `docs/specs/db-schema.md` Change Request 3) and the status wording of the create, list, summary and update API features in `feature_list.json`.
+- Verification run: `./init.sh` exit 0 (16 files, 31 tests, 0 failures); schema applied to `hm_status_code`. Independent validator: **accept** (evidence in the `db-schema` entry of `feature_list.json`), no repairs requested.
+- Next best step: after merge, `db-seed-data`, `api-post-json-router`, `spike-stdio-subprocess-windows`.

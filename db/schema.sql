@@ -10,8 +10,8 @@
 -- on. This file is the only writer of those rows: it inserts them right after creating each table.
 -- work_orders.status_id, work_orders.priority_id, work_order_status_history.status_id and
 -- level3_typologies.default_priority_id are integer foreign keys to them. Foreign keys and NOT NULL
--- hold regardless of the non-strict server sql_mode. Application code refers to statuses by id
--- and to priorities by their stable code (LOW, MEDIUM, HIGH). Their name is UI display text only.
+-- hold regardless of the non-strict server sql_mode. Application code refers to statuses and
+-- priorities by their stable code (PENDING... and LOW...). Their name is UI display text only.
 -- The name columns keep the table collation utf8mb4_unicode_ci on purpose: it is case-, accent-
 -- and trailing-space-insensitive, so the unique index rejects look-alikes such as 'pendiente',
 -- 'En resolucion' or 'Pendiente ' (a binary collation would let them coexist).
@@ -37,23 +37,26 @@ DROP TABLE IF EXISTS statuses;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- Work order statuses: fixed rows, ids equal sort_order. is_closed is 1 only for Resuelto and
--- Cancelado (data for the API, not a database rule).
+-- Cancelado (data for the API, not a database rule). code is the stable internal value
+-- (PHP, API, MCP). name is the Spanish display text shown in the UI only.
 CREATE TABLE statuses (
     id INT UNSIGNED NOT NULL PRIMARY KEY,
+    code VARCHAR(10) NOT NULL,
     name VARCHAR(20) NOT NULL,
     is_closed TINYINT(1) NOT NULL,
     sort_order INT UNSIGNED NOT NULL,
+    CONSTRAINT uq_statuses_code UNIQUE (code),
     CONSTRAINT uq_statuses_name UNIQUE (name),
     CONSTRAINT uq_statuses_sort_order UNIQUE (sort_order),
     CONSTRAINT chk_statuses_is_closed CHECK (is_closed IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO statuses (id, name, is_closed, sort_order) VALUES
-    (1, 'Pendiente', 0, 1),
-    (2, 'Asignado', 0, 2),
-    (3, 'En resolución', 0, 3),
-    (4, 'Resuelto', 1, 4),
-    (5, 'Cancelado', 1, 5);
+INSERT INTO statuses (id, code, name, is_closed, sort_order) VALUES
+    (1, 'PENDING', 'Pendiente', 0, 1),
+    (2, 'ASSIGNED', 'Asignado', 0, 2),
+    (3, 'SOLVING', 'En resolución', 0, 3),
+    (4, 'SOLVED', 'Resuelto', 1, 4),
+    (5, 'CANCELLED', 'Cancelado', 1, 5);
 
 -- Work order priorities: fixed rows, ids equal sort_order. code is the stable internal value
 -- (PHP, API, MCP). name is the Spanish display text shown in the UI only.

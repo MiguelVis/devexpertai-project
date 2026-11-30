@@ -7,13 +7,13 @@
 | User | username, password hash, first name, last names, is service account |
 | Work Order | created at, creator, assignee (optional), status, location, typology L1/L2/L3, priority, description |
 | Status History Entry | work order, timestamp, status, user who caused it |
-| Status | name, is closed, sort order |
+| Status | code, name, is closed, sort order |
 | Priority | code, name, sort order |
 | Typology L1 / L2 / L3 | name, parent (L2 → L1, L3 → L2); L3 also has a default priority |
 | Location | name, location type |
 | Location Type | name: Habitación, Zona común, Establecimiento |
 
-Priority values (code → name): `LOW` → Baja, `MEDIUM` → Media, `HIGH` → Alta. The code is the internal value (PHP, API, MCP); the name is UI display text only. Status values: Pendiente, Asignado, En resolución, Resuelto, Cancelado (closed: Resuelto, Cancelado). Statuses and priorities are fixed reference data with stable ids (statuses 1–5 and priorities 1–3, in the order listed), defined by the schema rather than the seed. A work order's status and priority, a status history entry's status and an L3 typology's default priority each reference one of them.
+Priority values (code → name): `LOW` → Baja, `MEDIUM` → Media, `HIGH` → Alta. The code is the internal value (PHP, API, MCP); the name is UI display text only. Status values (code → name): `PENDING` → Pendiente, `ASSIGNED` → Asignado, `SOLVING` → En resolución, `SOLVED` → Resuelto, `CANCELLED` → Cancelado (closed: Resuelto, Cancelado). As with priorities, the code is the internal value and the name is UI display text only; the lifecycle below uses the names as domain language. Statuses and priorities are fixed reference data with stable ids (statuses 1–5 and priorities 1–3, in the order listed), defined by the schema rather than the seed. A work order's status and priority, a status history entry's status and an L3 typology's default priority each reference one of them.
 
 ## Relationships
 
