@@ -45,7 +45,7 @@ Pendiente ─────────▶ Asignado ─────────▶
 
 ## Important Scenarios
 
-1. "El aire de la 214 no enfría, asígnamelo" → location Habitación 214, Avería > Climatización > AC no enfría, assignee is the creator, status Asignado, priority from that L3.
+1. "El aire de la 214 no enfría, asígnamelo" → location 214 (type Habitación), Avería > Climatización > AC no enfría, assignee is the creator, status Asignado, priority from that L3.
 2. "Gotea el grifo de la piscina, que lo mire Juan" → location Piscina, typology inferred, assignee Juan, status Asignado.
 3. "Hay una bombilla fundida en el pasillo" with no matching location → location blank (prefill note in the AI Prefill log); the user picks it manually.
 

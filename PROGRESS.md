@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) merged in PR #3, 2026-11-30. Change Request 3 (status code) on branch `change/status-code`, 2026-11-30.
+- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) merged in PR #3, 2026-11-30. Change Request 3 (status code) merged in PR #4, 2026-11-30. Also accepted and merged 2026-11-30: `api-post-json-router` (PR #7), `spike-stdio-subprocess-windows` (PR #8).
 - Current next ready feature: `db-seed-data`
 - Current blocker: none
-- Last verified at: 2026-11-30 (`./init.sh` exit 0, 16 PHP files, 31 tests, 0 failures)
+- Last verified at: 2026-11-30 (`./init.sh` exit 0 on `poc-mvp` @ 3006bf8; live DB tests skip in the main checkout by design)
 
 ## Session Log
 
@@ -174,3 +174,10 @@
 - Not done: Task Manager visual check (no interactive desktop; `tasklist` used). `proc_open` from Apache mod_php is out of scope; recorded as an open risk for `ai-agent-loop`. Transient unrelated `php.exe` processes (PIDs 42276, 28552) were seen twice during the session; they were not spawned by the spike (before/after lists of the spike runs matched) and disappeared on their own.
 - Status: `passing`, ready for independent validation. Next best step: validate, then `mcp-server-handshake` using the socket-descriptor strategy.
 - Independent validator (2026-11-30): **accept** (evidence in the `spike-stdio-subprocess-windows` entry of `feature_list.json`), no repairs requested. Status `accepted`. Next: `mcp-server-handshake` using socket descriptors.
+
+### Session 007 (post-merge checks and seed data)
+
+- Date: 2026-11-30
+- XAMPP check for `api-post-json-router` (Scenario 6, run after PR #7 merged, main checkout at f7125b6): `GET http://localhost/devexpertai/api/login` -> 405, `Allow: POST`, `{"error":{"code":"METHOD_NOT_ALLOWED",...}}`; `POST /devexpertai/api/no-such-endpoint` -> 404 `NOT_FOUND`; `POST /devexpertai/api/` -> 404; `GET /devexpertai/` -> 200. Clean URLs work under Apache, so `mod_rewrite` is enabled.
+- Seed data: the user provided the typology tree, locations and technicians; recorded in `docs/seed-data.md`. Rooms are named by number only (`CONTEXT.md` and `docs/domain-model.md` examples updated). Technician passwords are individual, only in `config/config.php`. The open question in `docs/risks-and-open-questions.md` is closed.
+- Next best step: `db-seed-data` (data in `docs/seed-data.md`), `mcp-server-handshake` (sockets, per the stdio spike).

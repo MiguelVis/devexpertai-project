@@ -32,7 +32,7 @@ The priority attached to a Level 3 typology. A work order's priority is prefille
 How urgent a work order is. Each priority has a stable **code**, used by code, the API and the MCP, and a Spanish **name**, shown only in the UI: `LOW` → Baja, `MEDIUM` → Media, `HIGH` → Alta. Code never compares or stores priority names.
 
 ### Location (Localización)
-A place in the hotel where work is needed, e.g. "Habitación 214", "Piscina". Locations form a flat list, each with one Location Type.
+A place in the hotel where work is needed, e.g. "214" (a room: rooms are named by their number only, with type Habitación), "Piscina". Locations form a flat list, each with one Location Type.
 
 ### Location Type
 Category of a location: Habitación, Zona común, Establecimiento (the hotel as a whole).

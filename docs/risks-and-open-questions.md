@@ -8,7 +8,7 @@ None. Discovery is sufficient to plan the MVP slice. The first research task bel
 
 - **Token lifetime:** *initial stance:* 8 hours, with no refresh. Logging in again issues a new token.
 - **Editable fields:** which work order fields can a manual edit change? *Initial stance:* everything except creator, created at and description.
-- **Seed data:** who writes the realistic typology tree and the locations used in the evaluation set?
+- **Seed data:** resolved 2026-11-30. The user provided the typology tree, locations and technicians in `docs/seed-data.md`; technician passwords are individual and live only in `config/config.php`.
 
 ## Resolved
 
