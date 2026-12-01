@@ -35,4 +35,14 @@ return [
     'log' => [
         'dir' => 'logs',
     ],
+    'seed' => [
+        // Individual local password per seeded technician, used by php db/seed.php to store
+        // password_hash() values. Fill in config/config.php only; the seed refuses CHANGE_ME.
+        'technician_passwords' => [
+            'jgarcia' => 'CHANGE_ME',
+            'jmartin' => 'CHANGE_ME',
+            'pvazquez' => 'CHANGE_ME',
+            'srodriguez' => 'CHANGE_ME',
+        ],
+    ],
 ];
