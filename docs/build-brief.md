@@ -17,7 +17,7 @@ Hotel maintenance staff (technicians and managers) working mostly from mobile de
 ## Goals
 
 - Create a valid work order from a free-text description, with location, typology L1/L2/L3 and assignee prefilled by AI and reviewed by the user.
-- Ground the AI in real hotel data through the project's own MCP server, never through invented values.
+- Ground the AI in real hotel data through the project's own read-only tools, never through invented values. The project's own MCP server exposes the same tools to MCP clients such as Claude Code and Claude Desktop ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
 - Stay provider-agnostic: switching LLM provider is configuration only.
 - Run locally on Windows with XAMPP, with no frameworks or libraries beyond W3.CSS (plus two locally hosted fonts, Material Symbols for icons and Source Sans 3 for text, approved 2026-11-27).
 
@@ -38,7 +38,7 @@ One end-to-end flow:
 
 1. Log in (username + password, token issued) and land on the dashboard: work order counts by status, and open (not closed) work orders by priority.
 2. Write a description (from the floating AI button on the dashboard or the list).
-3. AI Prefill: the backend runs the LLM, which queries the MCP server for context, and returns suggested location, typologies and assignee. Unmatched fields are left blank, with no message to the user (the reason is a prefill note in the AI Prefill log).
+3. AI Prefill: the backend runs the LLM, which calls the project's read tools for context, and returns suggested location, typologies and assignee. Unmatched fields are left blank, with no message to the user (the reason is a prefill note in the AI Prefill log).
 4. Review and adjust the form. Priority is prefilled from the L3 typology and can be changed; status is Asignado if there is an assignee, otherwise Pendiente.
 5. Save (`create-work-order`). A status history entry is recorded.
 6. See the new work order in the list and open its detail.

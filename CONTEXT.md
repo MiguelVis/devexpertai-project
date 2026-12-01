@@ -40,9 +40,6 @@ Category of a location: Habitación, Zona común, Establecimiento (the hotel as 
 ### User
 A person who logs in with username and password. All users have the same permissions in the proof of concept.
 
-### Service Account
-A non-human user the MCP server uses to log in to the API. It is not a person and must not be offered as an assignee.
-
 ### AI Prefill (Prerellenado por IA)
 Turning a description into suggested values for location, typology L1/L2/L3 and assignee, shown in the creation form for the user to review before saving. Called "inference" in the API (`get-work-order-inference`).
 
@@ -50,7 +47,10 @@ Turning a description into suggested values for location, typology L1/L2/L3 and 
 A short reason recorded in the AI Prefill log when the backend leaves a field blank because the AI could not match it confidently (e.g. "Habitación 999 no encontrada"). It is not shown to the user: the field is simply empty in the form.
 
 ### MCP Server
-The project's own stdio Model Context Protocol server. It gives the LLM read-only context (locations, typologies, users, work orders) by calling the API.
+The project's own stdio Model Context Protocol server. It exposes the read tools to MCP clients such as Claude Code and Claude Desktop. The app does not go through it: AI Prefill calls the read tools in-process.
+
+### Read Tool
+A read-only function the LLM can call for hotel data: locations, typologies and assignable users. AI Prefill calls the read tools in-process, and the MCP server exposes the same tools. No read tool creates, modifies or deletes anything.
 
 ### LLM Provider
 A configured external model endpoint (base URL, API key, model) that speaks the Anthropic Messages format, e.g. Anthropic API (Claude) or DevExpert inference.

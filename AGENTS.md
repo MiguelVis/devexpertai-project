@@ -1,6 +1,6 @@
 # Project Agent Instructions
 
-This repository contains a proof-of-concept web app for a hotel's maintenance staff. Users describe a problem in free text, an LLM grounded by the project's own stdio MCP server prefills a work order, and the user reviews and saves it. Stack: PHP 8 (no frameworks), MySQL/MariaDB, HTML/CSS/W3.CSS, plain JavaScript, running locally on Windows with XAMPP.
+This repository contains a proof-of-concept web app for a hotel's maintenance staff. Users describe a problem in free text, an LLM grounded by the project's read-only tools prefills a work order (the project's own stdio MCP server exposes the same tools to MCP clients), and the user reviews and saves it. Stack: PHP 8 (no frameworks), MySQL/MariaDB, HTML/CSS/W3.CSS, plain JavaScript, running locally on Windows with XAMPP.
 
 ## Read First
 
@@ -36,8 +36,8 @@ Before writing code:
 - No dependencies beyond W3.CSS and two fonts, Material Symbols (icons) and Source Sans 3 (text), all vendored and served locally: no Composer packages, npm packages, frameworks, JS libraries or CDN assets. Ask before making any other exception.
 - All API endpoints are POST and return JSON. Every endpoint except `/login` requires a valid token.
 - Never trust IDs returned by the LLM; the backend validates them against the database.
-- The MCP server is read-only.
-- Secrets (DB credentials, LLM keys, MCP key, service account password) live only in the git-ignored config file, never in code, logs or commits.
+- The read tools and the MCP server are read-only: no create, modify or delete tool (ADR 0002).
+- Secrets (DB credentials, LLM keys, technician passwords) live only in the git-ignored config file, never in code, logs or commits.
 - Use the canonical terms from `CONTEXT.md` in code, API and UI copy (UI copy in Spanish).
 - Do not mark a feature complete just because code was added.
 - Keep changes inside the selected feature's scope unless a blocker requires a narrow supporting fix.

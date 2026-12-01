@@ -121,16 +121,14 @@ CREATE TABLE level3_typologies (
         REFERENCES priorities (id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Users: technicians and the MCP service account (is_service_account = 1).
+-- Users: the people who log in (technicians). There are no service accounts (ADR 0002).
 CREATE TABLE users (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     first_name VARCHAR(100) NOT NULL,
     last_names VARCHAR(150) NOT NULL DEFAULT '',
-    is_service_account TINYINT(1) NOT NULL DEFAULT 0,
-    CONSTRAINT uq_users_username UNIQUE (username),
-    CONSTRAINT chk_users_is_service_account CHECK (is_service_account IN (0, 1))
+    CONSTRAINT uq_users_username UNIQUE (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Auth tokens: only the hex SHA-256 of the token is stored, never the raw token.

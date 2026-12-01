@@ -4,7 +4,7 @@
 
 | Concept | Key attributes |
 | --- | --- |
-| User | username, password hash, first name, last names, is service account |
+| User | username, password hash, first name, last names |
 | Work Order | created at, creator, assignee (optional), status, location, typology L1/L2/L3, priority, description |
 | Status History Entry | work order, timestamp, status, user who caused it |
 | Status | code, name, is closed, sort order |
@@ -21,7 +21,6 @@ Priority values (code → name): `LOW` → Baja, `MEDIUM` → Media, `HIGH` → 
 - A work order has one or more status history entries, ordered by time; the latest matches its current status.
 - Typologies form a strict tree: each L2 has one L1 parent and each L3 has one L2 parent.
 - Each location has one location type. There is one hotel, so locations have no parent.
-- Service accounts can authenticate but are never creators or assignees.
 
 ## States and Lifecycles
 
@@ -52,7 +51,6 @@ Pendiente ─────────▶ Asignado ─────────▶
 ## Edge Cases
 
 - **Named user is ambiguous** (two users called Juan) or doesn't exist → assignee blank (prefill note in the AI Prefill log).
-- **Name is a service account** → never suggested.
 - **The AI returns IDs** that don't exist, or an L3 that isn't under the returned L2/L1 → the backend discards them and shows a note.
 - **Unassigning an En resolución order** → not allowed. The user must first move the order back to a valid status, or cancel it.
 - **Editing a closed order** → rejected by the API.
