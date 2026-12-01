@@ -48,6 +48,7 @@ print_db_hint() {
   echo "                 /c/xampp/mysql/bin/mysql.exe --defaults-extra-file=config/mysql.cnf -e \"CREATE DATABASE IF NOT EXISTS DB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci\""
   echo "                 (the live DB tests apply the schema themselves; to use the app also run:)"
   echo "                 /c/xampp/mysql/bin/mysql.exe --defaults-extra-file=config/mysql.cnf DB < db/schema.sql   (drop-and-create, deletes all rows)"
+  echo "                 php db/seed.php   (sample hotel; needs real passwords in config/config.php seed.technician_passwords)"
 }
 
 # 3. Local config (warning only; the gate does not need it). With a config whose db.name is a
