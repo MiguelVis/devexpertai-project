@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) merged in PR #3, 2026-11-30. Change Request 3 (status code) merged in PR #4, 2026-11-30. Also accepted and merged 2026-11-30: `api-post-json-router` (PR #7), `spike-stdio-subprocess-windows` (PR #8).
+- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) merged in PR #3, 2026-11-30. Change Request 3 (status code) merged in PR #4, 2026-11-30. Also accepted and merged 2026-11-30: `api-post-json-router` (PR #7), `spike-stdio-subprocess-windows` (PR #8). ADR 0002 (in-process read tools shared with the MCP server) and `db-schema` Change Request 4 (no service account) accepted 2026-12-01 on branch `change/remove-service-account`.
 - Current next ready feature: `db-seed-data`
 - Current blocker: none
-- Last verified at: 2026-11-30 (`./init.sh` exit 0 on `poc-mvp` @ 3006bf8; live DB tests skip in the main checkout by design)
+- Last verified at: 2026-12-01 (`./init.sh` exit 0, 63 tests, 0 failures, on `change/remove-service-account` with `hm_remove_service_account`)
 
 ## Session Log
 
@@ -181,3 +181,12 @@
 - XAMPP check for `api-post-json-router` (Scenario 6, run after PR #7 merged, main checkout at f7125b6): `GET http://localhost/devexpertai/api/login` -> 405, `Allow: POST`, `{"error":{"code":"METHOD_NOT_ALLOWED",...}}`; `POST /devexpertai/api/no-such-endpoint` -> 404 `NOT_FOUND`; `POST /devexpertai/api/` -> 404; `GET /devexpertai/` -> 200. Clean URLs work under Apache, so `mod_rewrite` is enabled.
 - Seed data: the user provided the typology tree, locations and technicians; recorded in `docs/seed-data.md`. Rooms are named by number only (`CONTEXT.md` and `docs/domain-model.md` examples updated). Technician passwords are individual, only in `config/config.php`. The open question in `docs/risks-and-open-questions.md` is closed.
 - Next best step: `db-seed-data` (data in `docs/seed-data.md`), `mcp-server-handshake` (sockets, per the stdio spike).
+
+### Session 008 (ADR 0002: read tools shared with the MCP server)
+
+- Date: 2026-12-01
+- Goal: user decision to replace ADR 0001's MCP subprocess with in-process read tools that the MCP server also exposes (the "middle path"). Tools are read-only (no create, modify or delete); anonymizing read results is deferred.
+- Completed: `docs/adr/0002-in-process-read-tools-shared-with-mcp.md` (accepted; ADR 0001's MCP part superseded). `db-schema` Change Request 4: `users.is_service_account` and its CHECK removed; `config/config.example.php` loses `mcp` and `service_account`; tests assert both are gone. Docs per the ADR's change list (`CONTEXT.md`, `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/technical-discovery.md`, `docs/build-brief.md`, `docs/risks-and-open-questions.md`, `docs/seed-data.md`, `AGENTS.md`, github-flow skill) and the not_started features `db-seed-data`, `api-token-guard`, `api-location-catalog`, `api-typology-catalog`, `api-get-users`, `api-create-work-order`, `mcp-server-handshake`, `mcp-read-tools`, `ai-agent-loop`, `api-work-order-inference`.
+- Verification run: `./init.sh` exit 0 (63 tests, 0 failures, live DB tests ran on `hm_remove_service_account`); `db/schema.sql` applied twice. Independent validator: **accept** (evidence in the `db-schema` entry of `feature_list.json`); its optional fixes applied (spike client comment, spec table marker, CR 4 wording).
+- Known risk or unresolved issue: existing local `config/config.php` files still hold the unused `mcp` and `service_account` keys; harmless, remove them by hand when convenient. Anonymization of read results is an open question.
+- Next best step: `db-seed-data` (technicians only), `mcp-server-handshake`.

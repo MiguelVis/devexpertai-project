@@ -65,8 +65,6 @@ Totals: 67 locations. Rooms are named by their number only ("101" … "320"); th
 
 The two Juans are deliberate: they exercise the ambiguous-name rule of AI Prefill.
 
-The MCP service account is not listed here: its username and password are secrets that live only in `config/config.php`, and the seed reads them from there.
-
 ## Passwords
 
 Each technician has an individual password for local testing. The passwords are secrets: they live only in the git-ignored `config/config.php`, never in this file, `db/seed.sql` or git. The seed stores only `password_hash()` values.

@@ -14,8 +14,8 @@
 //   - socket: stream_select() and non-blocking mode work, so reads and writes
 //     have native timeouts.
 //
-// Throwaway spike code: never served, never used by app code. The real MCP client
-// (ai-agent-loop) is written in src/ from these findings.
+// Throwaway spike code: never served, never used by app code. Since ADR 0002 the app
+// has no MCP client; these parent-side rules apply to tests that start mcp/server.php.
 
 declare(strict_types=1);
 

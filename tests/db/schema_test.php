@@ -163,6 +163,7 @@ return [
         }
         assert_true(!in_array('status', $columnsOf('work_order_status_history'), true), 'work_order_status_history has no status column:');
         assert_true(!in_array('default_priority', $columnsOf('level3_typologies'), true), 'level3_typologies has no default_priority column:');
+        assert_true(!in_array('is_service_account', $columnsOf('users'), true), 'users has no is_service_account column (ADR 0002):');
 
         $checks = $pdo->query(
             'SELECT CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() ORDER BY CONSTRAINT_NAME'
@@ -172,7 +173,6 @@ return [
             'chk_ai_prefill_log_tool_calls',
             'chk_ai_prefill_log_validated_result',
             'chk_statuses_is_closed',
-            'chk_users_is_service_account',
         ], $checks, 'Only these CHECK constraints remain:');
     },
 
@@ -366,12 +366,9 @@ return [
         $pdo = $fresh();
         $pdo->exec("INSERT INTO users (username, password_hash, first_name) VALUES ('tecnico1', 'x', 'Ana')");
         $userId = (int) $pdo->lastInsertId();
-        $row = $pdo->query("SELECT is_service_account, last_names FROM users WHERE id = {$userId}")->fetch();
-        assert_same(0, (int) $row['is_service_account'], 'is_service_account default:');
+        $row = $pdo->query("SELECT last_names FROM users WHERE id = {$userId}")->fetch();
         assert_same('', $row['last_names'], 'last_names default:');
         $expectDbError(1062, fn () => $pdo->exec("INSERT INTO users (username, password_hash, first_name) VALUES ('tecnico1', 'y', 'Otra')"), 'Duplicate username:');
-        $expectDbError(4025, fn () => $pdo->exec("INSERT INTO users (username, password_hash, first_name, is_service_account) VALUES ('svc', 'x', 'S', 2)"), 'is_service_account 2:');
-        $pdo->exec("INSERT INTO users (username, password_hash, first_name, is_service_account) VALUES ('mcp-service', 'x', 'MCP', 1)");
         $hash = hash('sha256', 'raw-token');
         $pdo->exec("INSERT INTO auth_tokens (user_id, token_hash, expires_at) VALUES ({$userId}, '{$hash}', NOW() + INTERVAL 8 HOUR)");
         $expectDbError(1062, fn () => $pdo->exec("INSERT INTO auth_tokens (user_id, token_hash, expires_at) VALUES ({$userId}, '{$hash}', NOW())"), 'Duplicate token hash:');

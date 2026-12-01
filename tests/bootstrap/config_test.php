@@ -12,8 +12,6 @@ return [
             'llm.default_provider',
             'llm.providers.anthropic.base_url', 'llm.providers.anthropic.api_key', 'llm.providers.anthropic.model',
             'llm.providers.devexpert.base_url', 'llm.providers.devexpert.api_key', 'llm.providers.devexpert.model',
-            'mcp.api_key',
-            'service_account.username', 'service_account.password',
             'auth.token_ttl_hours',
             'log.dir',
         ];
@@ -31,8 +29,11 @@ return [
         $config = Config::load(APP_ROOT . '/config/config.example.php');
         assert_same('CHANGE_ME', $config['llm']['providers']['anthropic']['api_key']);
         assert_same('CHANGE_ME', $config['llm']['providers']['devexpert']['api_key']);
-        assert_same('CHANGE_ME', $config['mcp']['api_key']);
-        assert_same('CHANGE_ME', $config['service_account']['password']);
+    },
+    'example config has no MCP key and no service account (ADR 0002)' => function (): void {
+        $config = Config::load(APP_ROOT . '/config/config.example.php');
+        assert_true(!array_key_exists('mcp', $config), 'Unexpected config key mcp.');
+        assert_true(!array_key_exists('service_account', $config), 'Unexpected config key service_account.');
     },
     'Config::load on a missing path throws RuntimeException naming the example' => function (): void {
         $missing = APP_ROOT . '/config/does-not-exist.php';

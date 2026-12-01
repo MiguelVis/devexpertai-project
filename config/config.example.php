@@ -29,13 +29,6 @@ return [
             ],
         ],
     ],
-    'mcp' => [
-        'api_key' => 'CHANGE_ME',
-    ],
-    'service_account' => [
-        'username' => 'mcp-service',
-        'password' => 'CHANGE_ME',
-    ],
     'auth' => [
         'token_ttl_hours' => 8,
     ],

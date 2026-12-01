@@ -55,7 +55,8 @@
       "2026-11-27 independent validator (CR statuses/priorities): accept. ./init.sh -> 16 files 0 syntax errors, 31 tests 0 failures, gate passed. mysql client apply x2 on hm_db_schema OK/OK, 12 tables; statuses 1-5 / priorities 1-3 with exact names, is_closed only 4 and 5, sort_order = id, 'En resolución' HEX 456E207265736F6C756369C3B36E; only 5 CHECKs; 4 INT UNSIGNED NOT NULL FKs RESTRICT/RESTRICT, no text status/priority columns, no ix_work_orders_status. Probes: L3 with valid L2 and default_priority_id 9 -> 1452 fk_level3_typologies_default_priority_id; omitted default_priority_id / status_id (non-strict -> 0) -> 1452; history status_id 6 -> 1452; 'En resolucion'/'ALTA' -> 1062; deleting a referenced status/priority -> 1451. php tests/run.php db 11/0; no-config SKIP reproduced in-process. Scope: only the db-schema entry and an appended PROGRESS section; no secrets; only hm_db_schema touched; no php.exe left. Nit (not fixed): ')ENGINE' missing space in level3_typologies.",
       "2026-11-30 independent validator (CR2 priority code): accept. ./init.sh exit 0 (16 files 0 syntax errors, 31 tests 0 failures). schema.sql applied x2 on hm_priority_code OK/OK, 12 tables; priorities 1 LOW/Baja, 2 MEDIUM/Media, 3 HIGH/Alta byte-exact, code varchar(10) NOT NULL utf8mb4_unicode_ci UNIQUE uq_priorities_code; statuses and the 4 RESTRICT FKs to priorities.id/statuses.id unchanged, 5 CHECKs. Probes: low/'HIGH '/Medium/lów/HÍGH/LOW -> 1062, NULL code -> 1048, URGENT accepted, L3 default_priority_id 4 -> 1452, delete/re-key referenced priority -> 1451. Mutations (code value, dropped uq_priorities_code) each fail schema_test. No secrets, SQL format rules held, only hm_priority_code touched, no php.exe left.",
       "2026-11-30 follow-ups after accept: collation assertion extended to priorities.code; ./init.sh exit 0 (16 files, 31 tests, 0 failures).",
-      "2026-11-30 independent validator (CR3 status code): accept. ./init.sh exit 0 (31 tests 0 failures). schema.sql applied x2 on hm_status_code OK/OK, 12 tables; statuses 1 PENDING/Pendiente, 2 ASSIGNED/Asignado, 3 SOLVING/En resolución (...C3B36E), 4 SOLVED/Resuelto, 5 CANCELLED/Cancelado byte-exact, is_closed 0,0,0,1,1, sort_order=id; code varchar(10) NOT NULL utf8mb4_unicode_ci UNIQUE uq_statuses_code; priorities and the 4 RESTRICT FKs to statuses.id/priorities.id unchanged. Probes: pending/'SOLVING '/Cancelled/PENDÍNG/sólved/ASSIGNED -> 1062, NULL code -> 1048, REOPENED accepted. Mutations (code value, dropped uq_statuses_code, utf8mb4_bin code, is_closed) each fail schema_test. Docs consistent, SQL format rules held, no secrets, only hm_status_code touched (clean schema re-applied), no php.exe left."
+      "2026-11-30 independent validator (CR3 status code): accept. ./init.sh exit 0 (31 tests 0 failures). schema.sql applied x2 on hm_status_code OK/OK, 12 tables; statuses 1 PENDING/Pendiente, 2 ASSIGNED/Asignado, 3 SOLVING/En resolución (...C3B36E), 4 SOLVED/Resuelto, 5 CANCELLED/Cancelado byte-exact, is_closed 0,0,0,1,1, sort_order=id; code varchar(10) NOT NULL utf8mb4_unicode_ci UNIQUE uq_statuses_code; priorities and the 4 RESTRICT FKs to statuses.id/priorities.id unchanged. Probes: pending/'SOLVING '/Cancelled/PENDÍNG/sólved/ASSIGNED -> 1062, NULL code -> 1048, REOPENED accepted. Mutations (code value, dropped uq_statuses_code, utf8mb4_bin code, is_closed) each fail schema_test. Docs consistent, SQL format rules held, no secrets, only hm_status_code touched (clean schema re-applied), no php.exe left.",
+      "2026-12-01 independent validator: accept (ADR 0002 / db-schema Change Request 4, branch change/remove-service-account @ 3bb422d + working tree, DB hm_remove_service_account). ./init.sh exit 0, 63 tests 0 failures, no SKIP (schema_test 9/9 live). schema.sql applied twice OK; users = id, username, password_hash, first_name, last_names; CHECKs = chk_ai_prefill_log_{prefill_notes,tool_calls,validated_result}, chk_statuses_is_closed; no ; in comments, no database named. Mutations on a scratch copy: restoring is_service_account (with or without its CHECK) fails 'users has no is_service_account column (ADR 0002)'; restoring mcp/service_account in config.example.php fails 'Unexpected config key mcp.'. Docs and feature_list.json consistent with ADR 0002's change list; JSON valid, statuses and depends_on unchanged. No secrets; config/config.php and config/mysql.cnf ignored and untracked. No php.exe left."
     ],
     "notes": "2026-11-27 REOPENED by user change request (accepted in d1e7bbb, not published): status and priority move to lookup tables statuses/priorities with integer FKs, replacing the VARCHAR columns and CHECKs; see docs/specs/db-schema.md Change Request. Evidence before the 'CR implementation' entries predates the change. CR implemented and self-verified 2026-11-27, then accepted by the independent validator on 2026-11-27. Source: docs/domain-model.md. Users have an is_service_account flag. Status and priority values in Spanish per CONTEXT.md. Accepted by the independent validator on 2026-11-27. Validator verdict 'revise' (2026-11-27) addressed: startup docs/init.sh now state that a missing hm_* database makes the gate fail (not skip), and the CHECKs compare bytes. Superseded (CR 2026-11-27): 'Deviation from spec: status/priority CHECKs use CAST(col AS BINARY)'; those CHECKs and columns no longer exist. Not run: ./init.sh with config/config.php actually absent (rename denied); guard proven in-process instead. 2026-11-30 user change (branch change/priority-code): priorities gained a unique code (LOW, MEDIUM, HIGH) used by code and API; name is UI display text only. See docs/specs/db-schema.md Change Request 2. 2026-11-30 user change (branch change/status-code): statuses gained a unique code (PENDING, ASSIGNED, SOLVING, SOLVED, CANCELLED) the same way. See Change Request 3."
   },
@@ -63,7 +64,7 @@
     "id": "db-seed-data",
     "area": "data",
     "title": "Realistic seed data for one hotel",
-    "user_visible_behavior": "Running db/seed.sql loads location types, a flat list of hotel locations, a typology tree with default priorities, a few technicians and the MCP service account.",
+    "user_visible_behavior": "Running db/seed.sql loads location types, a flat list of hotel locations, a typology tree with default priorities and the technicians (no service account, ADR 0002).",
     "depends_on": [
       "db-schema"
     ],
@@ -130,7 +131,7 @@
       "Tests for missing, unknown, expired and valid tokens against a protected test endpoint"
     ],
     "evidence": [],
-    "notes": "Service-account tokens are limited to the read endpoints the MCP needs (docs/technical-discovery.md)."
+    "notes": "No service account since ADR 0002: every token belongs to a technician."
   },
   {
     "id": "api-location-catalog",
@@ -145,7 +146,7 @@
       "Test: both endpoints return seed data with a valid token and 401 without"
     ],
     "evidence": [],
-    "notes": "Flat list, one hotel."
+    "notes": "Flat list, one hotel. The query lives in a shared read-only class reused by the list_locations read tool (ADR 0002)."
   },
   {
     "id": "api-typology-catalog",
@@ -161,22 +162,22 @@
       "Test: unknown parent id returns an empty list or a validation error consistently"
     ],
     "evidence": [],
-    "notes": "Used by the cascading selects and by the MCP tools."
+    "notes": "Used by the cascading selects. The queries live in a shared read-only class reused by the list_typologies read tool (ADR 0002)."
   },
   {
     "id": "api-get-users",
     "area": "api",
-    "title": "Assignable users endpoint excludes service accounts",
-    "user_visible_behavior": "POST /get-users returns users (id, first name, last names) that can be assignees; service accounts never appear.",
+    "title": "Assignable users endpoint",
+    "user_visible_behavior": "POST /get-users returns every user (id, first name, last names) as a possible assignee; never usernames or password hashes.",
     "depends_on": [
       "api-token-guard"
     ],
     "status": "not_started",
     "verification": [
-      "Test: seeded technicians are returned, the MCP service account is not"
+      "Test: the seeded technicians are returned with id, first name and last names only"
     ],
     "evidence": [],
-    "notes": "Needed by the assignee select and the MCP; pulled into the MVP although the brief listed it as low priority."
+    "notes": "Needed by the assignee select and by the list_assignable_users read tool, which reuses its query (ADR 0002); pulled into the MVP although the brief listed it as low priority."
   },
   {
     "id": "api-create-work-order",
@@ -191,7 +192,7 @@
     "status": "not_started",
     "verification": [
       "Test: with assignee → Asignado; without → Pendiente; one history entry each",
-      "Test: unknown location/typology/user ids or a service-account assignee are rejected",
+      "Test: unknown location/typology/user ids are rejected",
       "Test: omitted priority falls back to the L3 default, provided priority is kept"
     ],
     "evidence": [],
@@ -285,24 +286,24 @@
   {
     "id": "mcp-server-handshake",
     "area": "mcp",
-    "title": "MCP server completes initialize and lists tools",
-    "user_visible_behavior": "Running `php mcp/server.php` with the correct MCP API key answers initialize and tools/list over stdio JSON-RPC; with a missing or wrong key it exits with an error.",
+    "title": "MCP server protocol and stdio transport",
+    "user_visible_behavior": "`php mcp/server.php`, started by an MCP client from any working directory, answers initialize (protocol version negotiation), notifications/initialized, ping and tools/list over stdio JSON-RPC, with JSON-RPC errors for bad input; STDOUT carries only JSON-RPC. The protocol lives in src/Mcp/Server.php (no I/O); mcp/server.php is the thin stdio transport.",
     "depends_on": [
       "spike-stdio-subprocess-windows"
     ],
     "status": "not_started",
     "verification": [
-      "Test pipes initialize + tools/list into the server and checks the JSON-RPC responses",
-      "Test: wrong key exits non-zero without serving"
+      "Test (in-process): Server answers initialize, ping and tools/list, ignores notifications, and returns -32700/-32600/-32601/-32602 for parse errors, invalid requests, unknown methods and bad params",
+      "Test (CLI, CONSTRAINTS.md proc_open rules): start mcp/server.php from another working directory, run initialize + tools/list, every STDOUT line is valid JSON-RPC, stop it cleanly"
     ],
     "evidence": [],
-    "notes": "No libraries. Key passed via environment variable by the connector (ADR 0001)."
+    "notes": "ADR 0002: no MCP key, no service account; the app never starts it. tools/list may be empty until mcp-read-tools. No libraries."
   },
   {
     "id": "mcp-read-tools",
     "area": "mcp",
-    "title": "MCP tools return hotel data through the API",
-    "user_visible_behavior": "tools/call for list locations, list typologies (by level and parent) and list assignable users returns data fetched from the API with the service-account login.",
+    "title": "Read tools shared by AI Prefill and the MCP server",
+    "user_visible_behavior": "ToolRegistry (src/Tools/) holds the read-only tools list_locations, list_typologies (level, parent_id) and list_assignable_users, each returning an explicit list of fields from the shared catalog queries; the MCP server lists them (readOnlyHint: true) and runs them through tools/call.",
     "depends_on": [
       "mcp-server-handshake",
       "api-location-catalog",
@@ -311,11 +312,13 @@
     ],
     "status": "not_started",
     "verification": [
-      "Test pipes tools/call requests and compares results with seed data",
-      "Test: no write tool is exposed"
+      "Test: tool results match seed data, through ToolRegistry and through Server tools/call",
+      "Test: the tool list is exactly the three read tools, each with readOnlyHint, and no write tool is exposed",
+      "Test: no INSERT/UPDATE/DELETE/REPLACE/DDL statement under src/Tools/, src/Mcp/ or mcp/",
+      "Manual: Claude Code (claude mcp add) or Claude Desktop lists the tools and runs one; recorded as evidence"
     ],
     "evidence": [],
-    "notes": "Read-only. A work-order read tool is optional for the PoC."
+    "notes": "Read-only (user decision 2026-12-01, ADR 0002). No work-order read tool in the PoC. Every result passes through ToolRegistry::call(), the place for a future anonymization filter (open question in docs/risks-and-open-questions.md)."
   },
   {
     "id": "ai-messages-adapter",
@@ -336,25 +339,25 @@
   {
     "id": "ai-agent-loop",
     "area": "ai",
-    "title": "Agent loop relays tool calls between LLM and MCP",
-    "user_visible_behavior": "Given a description and the creator's identity, the connector starts the MCP server, offers its tools to the LLM, relays tool calls until a final JSON answer (location, L1/L2/L3, assignee, notes) or the iteration cap, then stops the MCP process.",
+    "title": "Agent loop relays tool calls between the LLM and the read tools",
+    "user_visible_behavior": "Given a description and the creator's identity, the connector offers the ToolRegistry read tools to the LLM and runs each tool call in-process until a final JSON answer (location, L1/L2/L3, assignee, notes) or the iteration cap. No subprocess, no MCP client.",
     "depends_on": [
       "ai-messages-adapter",
       "mcp-read-tools"
     ],
     "status": "not_started",
     "verification": [
-      "Test with a stubbed LLM that issues two tool calls then a final answer: MCP is called and the answer is returned",
-      "Test: iteration cap returns a controlled error and the MCP process is terminated"
+      "Test with a stubbed LLM that issues two tool calls then a final answer: ToolRegistry is called and the answer is returned",
+      "Test: iteration cap returns a controlled error"
     ],
     "evidence": [],
-    "notes": "ADR 0001. Assignee only when named or self-assigned ('asígnamelo'); priority is not inferred."
+    "notes": "ADR 0001, ADR 0002 (in-process read tools). Assignee only when named or self-assigned ('asígnamelo'); priority is not inferred."
   },
   {
     "id": "api-work-order-inference",
     "area": "ai",
     "title": "Inference endpoint returns validated prefill",
-    "user_visible_behavior": "POST /get-work-order-inference returns suggested location, L1/L2/L3, priority (from L3 default) and assignee; invalid, inconsistent or service-account values are blanked and never returned; the run, including a prefill note for each blanked field, is written to the AI Prefill log.",
+    "user_visible_behavior": "POST /get-work-order-inference returns suggested location, L1/L2/L3, priority (from L3 default) and assignee; invalid or inconsistent values are blanked and never returned; the run, including a prefill note for each blanked field, is written to the AI Prefill log.",
     "depends_on": [
       "ai-agent-loop",
       "api-create-work-order"

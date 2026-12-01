@@ -1,7 +1,7 @@
 # ADR 0001: The PHP backend runs the agent loop and acts as the MCP client
 
 ## Status
-Accepted
+Accepted. The MCP part (the backend as MCP client, a subprocess per AI Prefill, the MCP server calling the API with a service account and an MCP key) is superseded by [ADR 0002](0002-in-process-read-tools-shared-with-mcp.md) (2026-12-01).
 
 ## Context
 

@@ -5,7 +5,7 @@
 - `id`: db-schema
 - `area`: data
 - `depends_on`: bootstrap-project-skeleton (accepted 2026-11-17)
-- `status`: not_started (at original planning); accepted 2026-11-27 (commit d1e7bbb, unpublished); reopened `in_progress` 2026-11-27 by the Change Request below, accepted again 2026-11-27 (ee660ed) and merged in PR #2 (caaa7cc); Change Request 2 (priority code) accepted 2026-11-30 and merged in PR #3 (288b876); Change Request 3 (status code) on branch `change/status-code`, 2026-11-30
+- `status`: not_started (at original planning); accepted 2026-11-27 (commit d1e7bbb, unpublished); reopened `in_progress` 2026-11-27 by the Change Request below, accepted again 2026-11-27 (ee660ed) and merged in PR #2 (caaa7cc); Change Request 2 (priority code) accepted 2026-11-30 and merged in PR #3 (288b876); Change Request 3 (status code) accepted 2026-11-30 and merged in PR #4; Change Request 4 (no service account) on branch `change/remove-service-account`, 2026-12-01
 - `source`: `feature_list.json`
 
 ## Change Request (2026-11-27)
@@ -87,6 +87,15 @@ User decision: statuses get the same `code` treatment as priorities (Change Requ
 - Foreign keys are unchanged: `work_orders.status_id` and `work_order_status_history.status_id` still reference `statuses.id`. PHP, the API and the MCP refer to statuses by `code`; the UI shows `name`. Domain docs keep the Spanish names as domain language.
 - Tests: `tests/db/schema_test.php` checks each status code byte-exact, rejects look-alike codes and checks the `statuses.code` collation.
 - Docs: `CONTEXT.md` (Status entry), `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (status tag tokens keyed by code) and the status wording of the create, list, summary and update API features in `feature_list.json`.
+
+## Change Request 4 (2026-12-01): no service account
+
+User decision ([ADR 0002](../adr/0002-in-process-read-tools-shared-with-mcp.md)): the read tools run in-process and the MCP server reads the database directly, so nothing logs in as a service account.
+
+- `users` loses `is_service_account` and `chk_users_is_service_account`. The users comment now says there are no service accounts (ADR 0002).
+- Tests: `tests/db/schema_test.php` asserts the column is gone and no longer expects the CHECK; the users test drops the service-account probes.
+- Config: `config/config.example.php` loses the `mcp` and `service_account` keys; `tests/bootstrap/config_test.php` asserts they are absent.
+- Docs: ADR 0002 and its change list (`CONTEXT.md`, `docs/domain-model.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/technical-discovery.md`, `docs/build-brief.md`, `docs/risks-and-open-questions.md`, `docs/seed-data.md`, `AGENTS.md`, github-flow) and the affected features in `feature_list.json`.
 
 ## Goal
 
@@ -182,7 +191,7 @@ Then the live DB tests are skipped with one `SKIP tests/db/...` line, other test
 | `level1_typologies` | `name VARCHAR(100) NOT NULL UNIQUE` |
 | `level2_typologies` | `level1_typology_id` NOT NULL FK → `level1_typologies`, `name VARCHAR(100) NOT NULL`, UNIQUE (`level1_typology_id`, `name`) |
 | `level3_typologies` | `level2_typology_id` NOT NULL FK → `level2_typologies`, `name VARCHAR(100) NOT NULL`, `default_priority_id INT UNSIGNED NOT NULL` FK → `priorities` (CR; superseded: `default_priority VARCHAR(10)` + CHECK), UNIQUE (`level2_typology_id`, `name`) |
-| `users` | `username VARCHAR(50) NOT NULL UNIQUE`, `password_hash VARCHAR(255) NOT NULL`, `first_name VARCHAR(100) NOT NULL`, `last_names VARCHAR(150) NOT NULL DEFAULT ''`, `is_service_account TINYINT(1) NOT NULL DEFAULT 0` CHECK IN (0,1) |
+| `users` | `username VARCHAR(50) NOT NULL UNIQUE`, `password_hash VARCHAR(255) NOT NULL`, `first_name VARCHAR(100) NOT NULL`, `last_names VARCHAR(150) NOT NULL DEFAULT ''`; `is_service_account TINYINT(1) NOT NULL DEFAULT 0` CHECK IN (0,1) until Change Request 4, which removed it |
 | `auth_tokens` | `user_id` NOT NULL FK → `users` ON DELETE CASCADE, `token_hash CHAR(64) NOT NULL UNIQUE` (hex SHA-256 of the token; raw token never stored), `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `expires_at DATETIME NOT NULL`, INDEX (`expires_at`) |
 | `work_orders` | `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `creator_user_id` NOT NULL FK → `users`, `assignee_user_id` NULL FK → `users`, `status_id INT UNSIGNED NOT NULL` FK → `statuses` (CR), `location_id` NOT NULL FK → `locations`, `level3_typology_id` NOT NULL FK → `level3_typologies`, `priority_id INT UNSIGNED NOT NULL` FK → `priorities` (CR), `description TEXT NOT NULL`, INDEX (`created_at`). Superseded (CR): `status VARCHAR(20)` / `priority VARCHAR(10)` with CHECKs and INDEX (`status`) |
 | `work_order_status_history` | `work_order_id` NOT NULL FK → `work_orders` ON DELETE CASCADE, `status_id INT UNSIGNED NOT NULL` FK → `statuses` (CR; superseded: `status VARCHAR(20)` + CHECK), `changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP`, `changed_by_user_id` NOT NULL FK → `users`, INDEX (`work_order_id`, `changed_at`, `id`) |
