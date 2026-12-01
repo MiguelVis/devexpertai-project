@@ -201,3 +201,24 @@
 - Known risk: every other existing `config/config.php` (main checkout, other worktrees) needs the new `seed` block with real passwords before `php db/seed.php` can run there.
 - Status: `passing`, ready for independent validation. Next best step: validate `db-seed-data`; after merge, seed `hotel_maintenance` from the main checkout with real passwords; then `api-login`.
 - Independent validator (2026-12-01): **accept**; status set to `accepted` (evidence in the `db-seed-data` entry of `feature_list.json`). Next: after merge, seed `hotel_maintenance` from the main checkout with real passwords; then `api-login`.
+
+### mcp-server-handshake (implementer, 2026-12-01)
+
+- Goal: hand-written MCP server that completes the handshake over stdio (spec `docs/specs/mcp-server-handshake.md`, ADR 0002 sections 1 and 7). Worktree database: `hm_mcp_server_handshake` (only touched by the existing DB tests).
+- Completed: `src/Mcp/Server.php` (protocol, no I/O: `handleLine()` / `handle()`, rules 1-9, `initialize` with version negotiation over `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`, `ping`, `tools/list`; `tools/call` is `-32601` in this slice), `src/Mcp/ToolProvider.php` (seam for `ToolRegistry`), `mcp/server.php` (thin stdio transport, script-relative bootstrap, CRLF strip, blank lines skipped, STDERR logger, exit 0 on EOF), `tests/lib/stdio_child.php` (socket-descriptor child helpers with deadlines and a `finally`-safe stop, no dependency on `spikes/`), `tests/mcp/server_test.php` (13), `tests/mcp/stdio_test.php` (2). No config, DB, key or service account.
+- Verification run and evidence:
+  - `./init.sh` -> `Syntax check: 35 files, 0 errors`, `78 tests, 0 failures` (63 baseline + 15 new; live DB tests ran), `== Gate passed ==`.
+  - `php tests/run.php mcp` -> 15 tests, 0 failures in ~0.5 s.
+  - Manual smoke from `C:\Users\mgarcia\AppData\Local\Temp` (the Git Bash pipe form from the spec was denied by session permissions; ran the same four lines through a scratch PHP script with stdin/stdout/stderr as files and cwd = temp): `exit=0`, 3 STDOUT lines (initialize result `2025-06-18`, `{"tools":[]}`, `-32700` with `id: null`), 0 `\r`, stderr 0 bytes.
+  - Negative checks (temporary, reverted): an `echo` banner in `mcp/server.php` -> both stdio tests FAIL; negotiation forced to the newest version -> 2 server tests FAIL (15 tests, 4 failures).
+  - `tasklist /FI "IMAGENAME eq php.exe"` after every run -> no `php.exe`.
+- Docs updated: `ARCHITECTURE.md` (layout; new "MCP Server" section), `CONSTRAINTS.md` (no I/O under `src/Mcp/`), `docs/risks-and-open-questions.md` (Research Task 2 done; MCP server risk narrowed to the real-client check).
+- Known risk: not yet checked against Claude Code / Claude Desktop (deferred to `mcp-read-tools` by the spec); a client newer than `2025-11-25` gets `2025-11-25` back and may reject it. Two throwaway smoke scripts remain in the session scratchpad (outside the repo; deleting them needed approval).
+- Status: `passing`, ready for independent validation. Next best step: validate `mcp-server-handshake`, then `mcp-read-tools`.
+
+### mcp-server-handshake (validator, 2026-12-01)
+
+- Independent validator: **accept**, no repairs requested. Status `accepted` (evidence in the `mcp-server-handshake` entry of `feature_list.json`).
+- Re-ran: `./init.sh` (35 files, 0 errors; 78 tests, 0 failures; Gate passed on `hm_mcp_server_handshake`), `php tests/run.php mcp` (15/0), and an independent stdio probe from `%TEMP%` (9 requests -> 9 valid JSON-RPC lines, notifications and blank lines silent, CRLF handled, stderr empty, exit 0, no `php.exe` left).
+- Low notes for later: the `src/Mcp/` no-I/O scan is non-recursive and omits `fopen`/`file_get_contents`; real Claude Code / Desktop check and newer protocol versions deferred to `mcp-read-tools`.
+- Next best step: `mcp-read-tools` (needs `api-location-catalog`, `api-typology-catalog`, `api-get-users` accepted first).

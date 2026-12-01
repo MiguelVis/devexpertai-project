@@ -298,13 +298,20 @@
     "depends_on": [
       "spike-stdio-subprocess-windows"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test (in-process): Server answers initialize, ping and tools/list, ignores notifications, and returns -32700/-32600/-32601/-32602 for parse errors, invalid requests, unknown methods and bad params",
       "Test (CLI, CONSTRAINTS.md proc_open rules): start mcp/server.php from another working directory, run initialize + tools/list, every STDOUT line is valid JSON-RPC, stop it cleanly"
     ],
-    "evidence": [],
-    "notes": "ADR 0002: no MCP key, no service account; the app never starts it. tools/list may be empty until mcp-read-tools. No libraries."
+    "evidence": [
+      "Implementer 2026-12-01: ./init.sh -> 'Syntax check: 35 files, 0 errors', '78 tests, 0 failures' (63 baseline + 15 new; live DB tests ran on hm_mcp_server_handshake), '== Gate passed =='",
+      "php tests/run.php mcp -> 15 tests, 0 failures (~0.5 s): tests/mcp/server_test.php 13 (scenarios 2-6: negotiation, rules 1-9 table, id type, silent notifications/client responses, ToolProvider seam, -32603 with one log line and no details, src/Mcp no-I/O scan), tests/mcp/stdio_test.php 2 (scenario 1 from sys_get_temp_dir() over socket descriptors: 5 expected lines, no \\r, no leftover bytes, empty stderr, exit 0 without proc_terminate, PID gone; transport source scan)",
+      "Manual smoke from C:\\Users\\mgarcia\\AppData\\Local\\Temp (stdin/stdout/stderr as files): exit=0, exactly 3 STDOUT lines (initialize result 2025-06-18 / {\"tools\":[]} / -32700 id null), 0 CR, stderr 0 bytes",
+      "Negative checks (temporary, reverted): echo banner in mcp/server.php -> both stdio tests FAIL ('STDOUT line is not a JSON object: NEGATIVE CHECK banner', forbidden token 'echo'); negotiation always newest -> 2 server tests FAIL (expected 2025-06-18 / 2024-11-05, got 2025-11-25); runner reported 15 tests, 4 failures",
+      "tasklist /FI \"IMAGENAME eq php.exe\" after every run -> no php.exe processes",
+      "Independent validator 2026-12-01: accept. ./init.sh -> 35 files 0 errors, 78 tests 0 failures, Gate passed (hm_mcp_server_handshake); php tests/run.php mcp -> 15/0; independent probe of mcp/server.php from %TEMP% (file stdio, array proc_open): exit 0 in 0.09 s, 9 JSON-RPC lines for 9 requests (notification + blank line silent, CRLF and unterminated last line handled, -32700/-32601/-32600 ids correct, unknown version -> 2025-11-25), 0 CR, stderr empty; diff scope limited to spec files, only this entry changed, PROGRESS append-only; no php.exe left. Notes: src/Mcp no-I/O scan is non-recursive and omits fopen/file_get_contents; real-client check pending in mcp-read-tools."
+    ],
+    "notes": "ADR 0002: no MCP key, no service account; the app never starts it. tools/list may be empty until mcp-read-tools. No libraries. Implemented: src/Mcp/Server.php + ToolProvider.php (no I/O), mcp/server.php (stdio transport), tests/lib/stdio_child.php, tests/mcp/*. tools/call answers -32601 until mcp-read-tools. Real Claude Code / Desktop check deferred to mcp-read-tools per spec."
   },
   {
     "id": "mcp-read-tools",
