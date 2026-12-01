@@ -117,12 +117,20 @@
       "api-post-json-router",
       "db-seed-data"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: valid seed credentials return a token stored server-side with expiry",
       "Test: wrong password returns 401 and creates no token"
     ],
-    "evidence": [],
+    "evidence": [
+      "Implementer 2026-12-01 (spec docs/specs/api-login.md, DB hm_api_login): src/Db/Connection.php, src/Auth/Token.php, src/Auth/LoginHandler.php, routes.php registers 'login' lazily; tests/api/login_test.php (13 tests: 7 connection-free, 6 live incl. HTTP over php -S).",
+      "php tests/run.php login -> 14 tests, 0 failures (13 login + router route-table test), no SKIP.",
+      "./init.sh -> Syntax check: 45 files, 0 errors; 107 tests, 0 failures (94 baseline + 13 new); == Gate passed ==.",
+      "Verification items: 'valid seed credentials' = Seeder::run with random per-run passwords for the 4 seeded usernames (Scenario 1: 200, 64-hex token, token_hash = SHA-256 and != token, TTL 28800 s, created_at within 60 s of UTC_TIMESTAMP(), expires_at matches); wrong password / other technician's password / trailing or leading space / unknown user -> identical 401 INVALID_CREDENTIALS, auth_tokens empty (Scenario 2). Real config passwords never read.",
+      "Negative checks (temporary, reverted): storing the raw token -> 4 FAIL (Scenarios 1, 5, TTL 1 h, HTTP); a different 401 message for unknown users -> Scenario 2 FAIL.",
+      "Manual smoke on php -S 127.0.0.1:8104 (PHP HTTP client; curl denied by session permissions), fake seed passwords via a scratch Seeder::run script: POST good -> 200 with 3 standard headers, token 64 lowercase hex (not recorded), expires_at ...Z, user {id 1, Juan, García Solo}; wrong password -> 401; unknown user -> identical 401; {} -> 422 with both fields; GET -> 405 Allow: POST. Stored hash = SHA-256(token): yes; raw token stored: no. mysql client: 1 row, user_id 1, hash length 64, TIMESTAMPDIFF(HOUR) 8 (28800 s), created_at 4 s from UTC_TIMESTAMP(). db/schema.sql re-applied afterwards (users 0, tokens 0, statuses 5).",
+      "2026-12-01 independent validator: accept. Re-ran ./init.sh -> 45 files 0 syntax errors, 107 tests 0 failures, gate passed (login live tests not skipped). In-memory mutation checks (repo untouched): raw token stored, different unknown-user 401, connect before validation, NOW() instead of UTC_TIMESTAMP() (server UTC+1), password trimmed, username in response, TTL ignored, username not trimmed -> each made >=1 login test fail; unchanged code 0 failures. Own smoke on php -S 127.0.0.1:8104 with fake seed passwords: 200 (3 headers, 64-hex token, ...Z expiry, user id/first_name/last_names), one row = SHA-256(token), none holds the raw token; wrong/unknown/other-technician passwords -> byte-identical 401; trailing-space password 401; ' JGarcia ' 200; {} 422 both fields; [1] 400; GET 405 Allow: POST. mysql: hash 64 hex, TTL 28800 s, created_at 6 s from UTC_TIMESTAMP(). Schema re-applied (users 0, tokens 0). Real passwords not read; scope OK. Low notes: unknown-user path ~2x bcrypt (dummy hash per process); php -S 8.2.0 prints '422 Unknown Status Code' status text."
+    ],
     "notes": "Initial stance: 8h lifetime, no refresh. Never log passwords."
   },
   {
