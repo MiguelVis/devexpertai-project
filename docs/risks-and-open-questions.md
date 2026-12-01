@@ -30,7 +30,7 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 - **Stopping:** closing the child's stdin makes a well-behaved child exit 0 by itself (8-28 ms). A hung child needs `proc_terminate`: it is gone at once (8 ms) and its exit code is 255. `proc_close` **waits** for the child to exit: without `proc_terminate`, stopping a child stuck in a 30 s sleep blocked the parent ~29 s (negative check). A child that dies is seen as EOF in ~73 ms and its exit code (3) is kept. `proc_get_status()` reports the real exit code only on the first call that sees the process stopped, so record it there (later calls and `proc_close` may return -1).
 - **No orphans:** after every graceful stop, forced stop and dead child, `tasklist /FI "PID eq <pid>" /FO CSV /NH` no longer lists the PID (match `"<pid>"` in the CSV row: the "no tasks" message is localized). When the parent itself is killed (`proc_terminate` on the parent, as `taskkill /F`), its child, blocked on `fgets(STDIN)`, gets EOF and exits within ~0.5 s on both transports.
 - **Recommendation for a parent of a stdio child** (originally the MCP client of `ai-agent-loop`; since ADR 0002 only tests that start `mcp/server.php`): use **socket descriptors** for the child's stdin and stdout (`['socket']`), non-blocking on both ends, with `stream_select` and a per-request deadline for writes and reads, an internal buffer split on `"\n"`, stderr to a file (or `NUL`), the environment as `getenv()` plus any extra variables, and a stop that closes stdin, waits a short grace period, then `proc_terminate`s, all in `finally`. Fallback if sockets ever fail: pipes with `fstat` size polling as above (slower, blocking writes).
-- **Research Task 2 status:** the transport part is answered here. Starting `php mcp/server.php` and completing `initialize` + `tools/list` moves to `mcp-server-handshake`.
+- **Research Task 2 status:** the transport part is answered here. Starting `php mcp/server.php` and completing `initialize` + `tools/list` is done by `mcp-server-handshake` (2026-12-01): `tests/mcp/stdio_test.php` starts the real script from the temp directory over socket descriptors, runs the handshake, gets only JSON-RPC lines on STDOUT and sees exit 0 on STDIN EOF.
 
 ## Later / Not MVP
 
@@ -51,7 +51,7 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 ## Risks
 
 - **Tool calling on DevExpert inference is undocumented,** and the `chat` alias's backing model can change. Prefill may fail or behave inconsistently on that provider.
-- **Hand-written MCP server:** the protocol layer is still unwritten and must satisfy real clients (Claude Code, Claude Desktop), not just our tests. The app itself needs no MCP client ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
+- **Hand-written MCP server:** the handshake (`initialize` with version negotiation, `ping`, `tools/list`, JSON-RPC errors) is implemented and tested by `mcp-server-handshake`, but only against our own tests. It must still satisfy real clients (Claude Code, Claude Desktop); that check, and adding a newer protocol version if a client rejects `2025-11-25`, belong to `mcp-read-tools`. The app itself needs no MCP client ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
 - **Latency:** several tool-call rounds per prefill could exceed the 15-second target.
 - **Quota and key expiry** on DevExpert can block evaluation runs.
 - **Hallucinated IDs** if backend validation is skipped. That validation is mandatory.
@@ -59,5 +59,5 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 ## Research Tasks
 
 1. A tool-calling spike: send one Messages request with a tool definition to both providers and confirm that `tool_use` and `tool_result` round-trip correctly.
-2. A stdio spike: PHP `proc_open` starts `php mcp/server.php` on XAMPP Windows, completes the initialize and tools/list exchange, and shuts down cleanly. *Transport part done* (`spike-stdio-subprocess-windows`, see Resolved); the initialize/tools/list part moves to `mcp-server-handshake`. Since ADR 0002 the app does not start the server; tests and MCP clients do.
+2. A stdio spike: PHP `proc_open` starts `php mcp/server.php` on XAMPP Windows, completes the initialize and tools/list exchange, and shuts down cleanly. *Transport part done* (`spike-stdio-subprocess-windows`, see Resolved); the initialize/tools/list part is done by `mcp-server-handshake` (2026-12-01). Since ADR 0002 the app does not start the server; tests and MCP clients do.
 3. Measure prefill latency on 3–5 samples per provider before building the UI.

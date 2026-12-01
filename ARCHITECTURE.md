@@ -21,19 +21,21 @@ src/                     PHP application code, namespace App\ -> src/
   Api/                   API core: Router, EndpointResolver, Request, Response, ApiError
   Api/routes.php         route table: endpoint name => handler (the only place endpoints are registered)
   Tools/                 reserved: read tools and ToolRegistry, used in-process by AI Prefill and by the MCP server (ADR 0002)
-  Mcp/                   reserved: Server.php, MCP protocol with no I/O (ADR 0002)
+  Mcp/Server.php         App\Mcp\Server: MCP protocol (JSON-RPC 2.0) with no I/O (ADR 0002, see MCP Server)
+  Mcp/ToolProvider.php   interface: the tool definitions tools/list returns (ToolRegistry implements it in mcp-read-tools)
 config/
   config.example.php     committed template; config/config.php is the git-ignored real file
   apache.conf.example    committed XAMPP Alias snippet; config/apache.conf is git-ignored
   mysql.cnf.example      committed mysql client login template; config/mysql.cnf is git-ignored
 tests/
   run.php                plain PHP test runner
-  lib/                   assert helpers, short-lived dev server + HTTP helpers, db.php (guarded test DB helpers)
+  lib/                   assert helpers, short-lived dev server + HTTP helpers, db.php (guarded test DB helpers),
+                         stdio_child.php (long-lived stdio child over socket descriptors, e.g. mcp/server.php)
   <area>/*_test.php      test files, each returns array<string, callable>
 db/
   schema.sql             drop-and-create schema for all tables (see Database)
                          reserved: seed.sql (db-seed-data)
-mcp/                     reserved: server.php (stdio MCP transport for MCP clients such as Claude Code; never started by the app)
+mcp/server.php           stdio MCP transport for MCP clients such as Claude Code (see MCP Server); never started by the app
 spikes/                  throwaway spike scripts, linted by init.sh, never served or used by app code
   stdio-subprocess/      proc_open stdio child spike (child.php, client.php, run.php); findings in docs/risks-and-open-questions.md
 logs/                    reserved, git-ignored runtime logs
@@ -89,6 +91,19 @@ Established by feature `api-post-json-router` (spec `docs/specs/api-post-json-ro
 - **Success:** 200 with the handler's object. **Error:** `{"error":{"code":"<UPPER_SNAKE>","message":"<Spanish, UI-safe>"}}`, plus optional `"fields":{"<field>":"<message>"}` inside `error` for validation errors. Router codes: 405 `METHOD_NOT_ALLOWED` (`Método no permitido. Usa POST.`), 404 `NOT_FOUND` (`Endpoint no encontrado.`), 400 `INVALID_JSON` (`El cuerpo de la petición debe ser un objeto JSON.`), 500 `INTERNAL_ERROR` (`Error interno del servidor.`).
 - **Headers** on every response: `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. JSON uses `JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR`; encoding failures become 500.
 - **Logging.** Only unexpected throwables (500) are logged, one `error_log` line: `API <endpoint>: <Class>: <message> at <file>:<line>`. Request bodies and headers are never logged; exception details never reach the response.
+
+## MCP Server
+
+Established by feature `mcp-server-handshake` (spec `docs/specs/mcp-server-handshake.md`, ADR 0002 sections 1 and 7).
+
+- **Layers.** `App\Mcp\Server` is the protocol with no I/O: `handleLine(string): ?string` (decode, handle, encode; `null` = send nothing) and `handle(mixed $decoded): ?array`. `mcp/server.php` is the stdio transport: script-relative bootstrap, `fgets(STDIN)` loop, one response line per request on STDOUT, diagnostics only on STDERR via the logger closure passed to `Server`. A future HTTP transport would be one more entry file around the same `Server`.
+- **Framing.** Newline-delimited JSON-RPC 2.0, UTF-8, one message per line. A trailing `\r\n`/`\n` is stripped, blank lines are skipped, responses end in `\n` (never `\r`). Exit 0 on STDIN EOF; exit 1 if a STDOUT write fails.
+- **Methods.** `initialize` (`params.protocolVersion` required: a supported version is echoed, anything else gets the newest; supported, newest first, in `Server::PROTOCOL_VERSIONS`: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; capabilities only `tools.listChanged=false`; `serverInfo` `hotel-maintenance` `0.1.0`), `ping` (`{}`), `tools/list` (`{"tools":[...]}`, optional string `cursor` ignored, no `nextCursor`). Notifications (no `id`) and client responses never get an answer. Stateless: `ping` and `tools/list` work before `initialize`.
+- **Errors**, checked in this order: not JSON `-32700`; not a single object (incl. batches) `-32600`; `id` not string/integer `-32600` with `id: null`; bad `jsonrpc`/`method` `-32600`; unknown method (incl. `tools/call` until `mcp-read-tools`) `-32601`; `params` not an object or invalid for the method `-32602`; any throwable `-32603` with no details and one logger line `MCP <method>: <Class>: <message> at <file>:<line>` (never params). Fixed English messages, no `data`. The id type is preserved.
+- **Tools.** `Server` takes an optional `App\Mcp\ToolProvider` (`listTools(): array`, a list of MCP tool definitions returned unchanged). Without one, `tools/list` is empty. `mcp-read-tools` makes `ToolRegistry` implement it.
+- **Config and DB.** Not loaded yet (nothing needs them); `mcp-read-tools` adds `Config::loadDefault()`, already script-relative via `APP_ROOT`.
+- **Starting it.** Any MCP client: `C:/xampp/php/php.exe <repo>/mcp/server.php`, from any working directory, no key or account.
+- **Tests.** `tests/mcp/server_test.php` (in-process, plus a scan proving `src/Mcp/` has no I/O) and `tests/mcp/stdio_test.php` (starts the real script from the temp dir via `tests/lib/stdio_child.php`, socket descriptors, deadlines, stop in `finally`).
 
 ## Verification
 
