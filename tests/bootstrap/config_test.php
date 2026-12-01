@@ -30,6 +30,15 @@ return [
         assert_same('CHANGE_ME', $config['llm']['providers']['anthropic']['api_key']);
         assert_same('CHANGE_ME', $config['llm']['providers']['devexpert']['api_key']);
     },
+    'example config has the 4 seed technician passwords, all CHANGE_ME' => function (): void {
+        $config = Config::load(APP_ROOT . '/config/config.example.php');
+        $passwords = $config['seed']['technician_passwords'] ?? null;
+        assert_true(is_array($passwords), 'seed.technician_passwords is an array:');
+        assert_same(['jgarcia', 'jmartin', 'pvazquez', 'srodriguez'], array_keys($passwords));
+        foreach ($passwords as $username => $password) {
+            assert_same('CHANGE_ME', $password, "Example password of {$username}:");
+        }
+    },
     'example config has no MCP key and no service account (ADR 0002)' => function (): void {
         $config = Config::load(APP_ROOT . '/config/config.example.php');
         assert_true(!array_key_exists('mcp', $config), 'Unexpected config key mcp.');

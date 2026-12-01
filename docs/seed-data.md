@@ -1,6 +1,6 @@
 # Seed Data
 
-Source of truth for the sample hotel loaded by `db/seed.sql` (feature `db-seed-data`). Names are Spanish because they are UI and domain text (`CONTEXT.md`). Default priorities use the priority codes of `db/schema.sql` (`LOW`, `MEDIUM`, `HIGH`). The evaluation set for AI Prefill must only name locations, typologies and technicians from this file, plus deliberate non-matches.
+Source of truth for the sample hotel loaded by `php db/seed.php` (feature `db-seed-data`; the data itself is in `db/seed.sql`). Names are Spanish because they are UI and domain text (`CONTEXT.md`). Default priorities use the priority codes of `db/schema.sql` (`LOW`, `MEDIUM`, `HIGH`). The evaluation set for AI Prefill must only name locations, typologies and technicians from this file, plus deliberate non-matches.
 
 Provided by the user on 2026-11-30.
 
@@ -67,4 +67,4 @@ The two Juans are deliberate: they exercise the ambiguous-name rule of AI Prefil
 
 ## Passwords
 
-Each technician has an individual password for local testing. The passwords are secrets: they live only in the git-ignored `config/config.php`, never in this file, `db/seed.sql` or git. The seed stores only `password_hash()` values.
+Each technician has an individual password for local testing. The passwords are secrets: they live only in the git-ignored `config/config.php` (key `seed.technician_passwords`, `username => password`), never in this file, `db/seed.sql` or git. `php db/seed.php` stores only `password_hash()` values and refuses to run while a password is missing, empty or `CHANGE_ME`.
