@@ -2,7 +2,7 @@
 // MCP protocol (JSON-RPC 2.0), without I/O (ADR 0002 sections 1 and 7).
 // One message in, one response (or none) out. Transports (mcp/server.php for stdio)
 // do the reading and writing; diagnostics go only through the injected $log closure.
-// Stateless: ping and tools/list are answered even before initialize.
+// Stateless: ping, tools/list and tools/call are answered even before initialize.
 
 declare(strict_types=1);
 
@@ -36,7 +36,10 @@ final class Server
         self::INTERNAL_ERROR => 'Internal error',
     ];
 
-    private const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+    /** Fixed text of a tools/call whose tool failed unexpectedly (details only in the log). */
+    public const TOOL_FAILED = 'Tool execution failed.';
+
+    private const JSON_FLAGS =JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
     public function __construct(
         private readonly ?ToolProvider $tools = null,
@@ -124,6 +127,7 @@ final class Server
             'initialize' => $this->initialize(...),
             'ping' => $this->ping(...),
             'tools/list' => $this->toolsList(...),
+            'tools/call' => $this->toolsCall(...),
         ];
 
         // Rule 7 before rule 8: an unknown method is -32601 whatever its params.
@@ -187,6 +191,65 @@ final class Server
         }
 
         return ['tools' => $tools];
+    }
+
+    /**
+     * tools/call (ADR 0002 sections 4 and 7). Bad params and unknown tools are -32602 (null);
+     * tool errors and tool failures are results with isError true. A throwable from the
+     * provider is answered with a fixed text and logged once; nothing else is in the response.
+     *
+     * @return array<string, mixed>|null null when the params are invalid or the tool is unknown
+     */
+    private function toolsCall(?stdClass $params): ?array
+    {
+        if ($params === null) {
+            return null;
+        }
+        $name = property_exists($params, 'name') ? $params->name : null;
+        if (!is_string($name) || $name === '') {
+            return null;
+        }
+        $arguments = [];
+        if (property_exists($params, 'arguments')) {
+            if (!$params->arguments instanceof stdClass) {
+                return null;
+            }
+            $arguments = get_object_vars($params->arguments);
+        }
+        if ($this->tools === null) {
+            return null;
+        }
+
+        try {
+            $outcome = $this->tools->callTool($name, $arguments);
+        } catch (Throwable $e) {
+            $this->logThrowable('tools/call ' . $name, $e);
+            return [
+                'content' => [['type' => 'text', 'text' => self::TOOL_FAILED]],
+                'isError' => true,
+            ];
+        }
+
+        if ($outcome === null) {
+            return null;
+        }
+        if (($outcome['isError'] ?? null) === true && is_string($outcome['message'] ?? null)) {
+            return [
+                'content' => [['type' => 'text', 'text' => $outcome['message']]],
+                'isError' => true,
+            ];
+        }
+        if (($outcome['isError'] ?? null) !== false || !is_array($outcome['data'] ?? null)) {
+            throw new UnexpectedValueException('ToolProvider::callTool() returned an invalid outcome.');
+        }
+
+        // The payload is a JSON object, also when empty.
+        $data = $outcome['data'] === [] ? new stdClass() : $outcome['data'];
+        return [
+            'content' => [['type' => 'text', 'text' => json_encode($data, self::JSON_FLAGS)]],
+            'structuredContent' => $data,
+            'isError' => false,
+        ];
     }
 
     /**

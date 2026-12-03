@@ -107,4 +107,68 @@ final class TypologyCatalog
         }
         return $typologies;
     }
+
+    /**
+     * Every level 2 typology with its level 1 parent's id and name, ordered by id
+     * (feature mcp-read-tools: list_typologies level 2 without a parent).
+     *
+     * @return list<array{id: int, name: string, level1_typology_id: int, level1_typology_name: string}>
+     */
+    public function allLevel2Typologies(): array
+    {
+        $pdo = ($this->connect)();
+        $select = $pdo->query(
+            'SELECT t2.id, t2.name, t1.id AS level1_typology_id, t1.name AS level1_typology_name'
+            . ' FROM level2_typologies t2 JOIN level1_typologies t1 ON t1.id = t2.level1_typology_id'
+            . ' ORDER BY t2.id'
+        );
+        $typologies = [];
+        foreach ($select->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $typologies[] = [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'level1_typology_id' => (int) $row['level1_typology_id'],
+                'level1_typology_name' => (string) $row['level1_typology_name'],
+            ];
+        }
+        return $typologies;
+    }
+
+    /**
+     * Every level 3 typology with its level 2 and level 1 ancestors (ids and names) and its
+     * default priority (code and name from the JOIN), ordered by id
+     * (feature mcp-read-tools: list_typologies level 3 without a parent).
+     *
+     * @return list<array{id: int, name: string, level2_typology_id: int, level2_typology_name: string, level1_typology_id: int, level1_typology_name: string, default_priority: array{code: string, name: string}}>
+     */
+    public function allLevel3Typologies(): array
+    {
+        $pdo = ($this->connect)();
+        $select = $pdo->query(
+            'SELECT t3.id, t3.name, t2.id AS level2_typology_id, t2.name AS level2_typology_name,'
+            . ' t1.id AS level1_typology_id, t1.name AS level1_typology_name,'
+            . ' p.code AS default_priority_code, p.name AS default_priority_name'
+            . ' FROM level3_typologies t3'
+            . ' JOIN level2_typologies t2 ON t2.id = t3.level2_typology_id'
+            . ' JOIN level1_typologies t1 ON t1.id = t2.level1_typology_id'
+            . ' JOIN priorities p ON p.id = t3.default_priority_id'
+            . ' ORDER BY t3.id'
+        );
+        $typologies = [];
+        foreach ($select->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $typologies[] = [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'level2_typology_id' => (int) $row['level2_typology_id'],
+                'level2_typology_name' => (string) $row['level2_typology_name'],
+                'level1_typology_id' => (int) $row['level1_typology_id'],
+                'level1_typology_name' => (string) $row['level1_typology_name'],
+                'default_priority' => [
+                    'code' => (string) $row['default_priority_code'],
+                    'name' => (string) $row['default_priority_name'],
+                ],
+            ];
+        }
+        return $typologies;
+    }
 }
