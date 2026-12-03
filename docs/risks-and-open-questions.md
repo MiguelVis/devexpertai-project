@@ -55,6 +55,7 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 - **Latency:** several tool-call rounds per prefill could exceed the 15-second target.
 - **Quota and key expiry** on DevExpert can block evaluation runs.
 - **Hallucinated IDs** if backend validation is skipped. That validation is mandatory.
+- **`Authorization` header under XAMPP mod_php unverified** (from `api-token-guard`): Apache with mod_php may not pass `Authorization` to PHP. `public/api/.htaccess` copies it into the environment and `Request::headersFromServer` reads `REDIRECT_HTTP_AUTHORIZATION`, but this was tested only with `php -S` (the XAMPP Alias serves the main checkout, and there is no production protected endpoint yet). Check after `api-location-catalog` is merged: at `http://localhost/devexpertai/api/<endpoint>`, a valid Bearer token gets 200 and no header gets 401. If it still fails, add `CGIPassAuth On` or `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1` to the Alias snippet.
 
 ## Research Tasks
 

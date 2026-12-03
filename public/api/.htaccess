@@ -4,6 +4,10 @@
 # Without mod_rewrite, the PATH_INFO form api/index.php/<endpoint> still works.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Pass the Authorization header to PHP (mod_php may hide it); after the rewrite PHP sees it
+    # as REDIRECT_HTTP_AUTHORIZATION, which App\Api\Request::headersFromServer maps back.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     RewriteCond %{REQUEST_URI}::$0 ^(/.+)/(.*)::\2$
     RewriteRule .* - [E=API_BASE:%1]
     RewriteCond %{REQUEST_FILENAME} !-f

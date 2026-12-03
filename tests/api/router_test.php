@@ -200,6 +200,33 @@ return [
         new Router($routes);
     },
 
+    'Request: withUser is immutable, requireUser throws without a user, REDIRECT_HTTP_AUTHORIZATION fallback' => function (): void {
+        $request = new Request('POST', 'echo-test', ['a' => 1], ['x-test' => 'y']);
+        assert_same(null, $request->user, 'default user:');
+        assert_throws(static fn () => $request->requireUser(), LogicException::class, 'requireUser without user:');
+
+        $user = new App\Auth\AuthenticatedUser(4, 'Sebastián', 'Rodríguez');
+        $withUser = $request->withUser($user);
+        assert_true($withUser !== $request, 'withUser returns a new instance:');
+        assert_same(null, $request->user, 'original unchanged:');
+        assert_true($withUser->requireUser() === $user, 'requireUser returns the user:');
+        assert_same(['POST', 'echo-test', ['a' => 1], ['x-test' => 'y']], [$withUser->method, $withUser->endpoint, $withUser->body, $withUser->headers], 'other fields kept:');
+        assert_same(['id' => 4, 'first_name' => 'Sebastián', 'last_names' => 'Rodríguez'], $user->toArray(), 'toArray:');
+
+        assert_same(['authorization' => 'Bearer r'], Request::headersFromServer(['REDIRECT_HTTP_AUTHORIZATION' => 'Bearer r']), 'redirect only:');
+        assert_same(
+            ['authorization' => 'Bearer h'],
+            Request::headersFromServer(['REDIRECT_HTTP_AUTHORIZATION' => 'Bearer r', 'HTTP_AUTHORIZATION' => 'Bearer h']),
+            'HTTP_AUTHORIZATION wins:'
+        );
+        assert_same(
+            ['authorization' => 'Bearer h'],
+            Request::headersFromServer(['HTTP_AUTHORIZATION' => 'Bearer h', 'REDIRECT_HTTP_AUTHORIZATION' => 'Bearer r']),
+            'HTTP_AUTHORIZATION wins regardless of order:'
+        );
+        assert_same([], Request::headersFromServer(['REDIRECT_OTHER' => 'x']), 'other REDIRECT_ keys ignored:');
+    },
+
     'Response::error omits fields when empty and adds extra headers' => function (): void {
         $response = Response::error(ApiError::methodNotAllowed(), ['Allow' => 'POST']);
         assert_same('{"error":{"code":"METHOD_NOT_ALLOWED","message":"Método no permitido. Usa POST."}}', $response->body);
