@@ -7,7 +7,7 @@ None. Discovery is sufficient to plan the MVP slice. The first research task bel
 ## Implementation-Time Questions
 
 - **Editable fields:** which work order fields can a manual edit change? *Initial stance:* everything except creator, created at and description.
-- **Anonymizing read results:** do the read tools need to anonymize private data (e.g. people's names) before results reach an LLM provider or an external MCP client? *Initial stance (user, 2026-12-01):* decide later. The PoC tools return only the fields they need, there is no work-order read tool, and every result passes through `ToolRegistry::call()`, where a filter can be added ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
+- **Anonymizing read results:** do the read tools need to anonymize private data (e.g. people's names) before results reach an LLM provider or an external MCP client? *Initial stance (user, 2026-12-01):* decide later. The PoC tools return only the fields they need, and every result passes through `ToolRegistry::call()`, where a filter can be added. Since 2026-12-03 the MCP-only work-order tools return free-text descriptions and people's names as is, so this question matters as soon as real data reaches Claude Code / Claude Desktop ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
 - **Seed data:** resolved 2026-11-30. The user provided the typology tree, locations and technicians in `docs/seed-data.md`; technician passwords are individual and live only in `config/config.php`.
 
 ## Resolved

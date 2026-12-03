@@ -50,7 +50,7 @@ A short reason recorded in the AI Prefill log when the backend leaves a field bl
 The project's own stdio Model Context Protocol server. It exposes the read tools to MCP clients such as Claude Code and Claude Desktop. The app does not go through it: AI Prefill calls the read tools in-process.
 
 ### Read Tool
-A read-only function the LLM can call for hotel data: locations, typologies and assignable users. AI Prefill calls the read tools in-process, and the MCP server exposes the same tools. No read tool creates, modifies or deletes anything.
+A read-only function an LLM can call for hotel data: locations, typologies, assignable users and work orders. AI Prefill calls the catalog read tools in-process; the MCP server exposes all of them, including the work-order tools, which are for MCP clients only. No read tool creates, modifies or deletes anything.
 
 ### LLM Provider
 A configured external model endpoint (base URL, API key, model) that speaks the Anthropic Messages format, e.g. Anthropic API (Claude) or DevExpert inference.

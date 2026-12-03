@@ -254,7 +254,7 @@
       "Test: created orders appear newest first with resolved display names"
     ],
     "evidence": [],
-    "notes": "Pagination/filtering not required for the PoC."
+    "notes": "Pagination/filtering not required for the endpoint. Put the query in a shared read-only class (explicit columns, no I/O) that the MCP tool list_work_orders will reuse with optional filters (ADR 0002 amendment 2026-12-03)."
   },
   {
     "id": "api-get-work-order",
@@ -269,7 +269,7 @@
       "Test: returns full detail and history for an existing id; 404 JSON for unknown id"
     ],
     "evidence": [],
-    "notes": ""
+    "notes": "Put the query in a shared read-only class (explicit columns, no I/O) that the MCP tool get_work_order will reuse (ADR 0002 amendment 2026-12-03)."
   },
   {
     "id": "api-get-work-orders-summary",
@@ -370,12 +370,32 @@
     "status": "not_started",
     "verification": [
       "Test: tool results match seed data, through ToolRegistry and through Server tools/call",
-      "Test: the tool list is exactly the three read tools, each with readOnlyHint, and no write tool is exposed",
+      "Test: the tool list is exactly the three read tools, each with readOnlyHint and flagged for AI Prefill, and no write tool is exposed",
       "Test: no INSERT/UPDATE/DELETE/REPLACE/DDL statement under src/Tools/, src/Mcp/ or mcp/",
       "Manual: Claude Code (claude mcp add) or Claude Desktop lists the tools and runs one; recorded as evidence"
     ],
     "evidence": [],
-    "notes": "Read-only (user decision 2026-12-01, ADR 0002). No work-order read tool in the PoC. Every result passes through ToolRegistry::call(), the place for a future anonymization filter (open question in docs/risks-and-open-questions.md)."
+    "notes": "Read-only (user decision 2026-12-01, ADR 0002). Each tool declares whether AI Prefill gets it (all three catalog tools do); the MCP-only work-order tools come later in mcp-work-order-tools (ADR 0002 amendment 2026-12-03). Every result passes through ToolRegistry::call(), the place for a future anonymization filter (open question in docs/risks-and-open-questions.md)."
+  },
+  {
+    "id": "mcp-work-order-tools",
+    "area": "mcp",
+    "title": "Work-order read tools for MCP clients",
+    "user_visible_behavior": "The MCP server lists and runs two more read-only tools: list_work_orders (optional filters status code, location_id, assignee_user_id, open_only; newest first; limit default 20, max 100) and get_work_order (id; all fields plus the ordered status history). They reuse the read-only work-order query class of get-work-orders / get-work-order, return descriptions as is, and are not offered to AI Prefill.",
+    "depends_on": [
+      "mcp-read-tools",
+      "api-get-work-orders",
+      "api-get-work-order"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Test: list_work_orders results and each filter match created work orders, newest first, limit enforced; get_work_order returns full detail and history; unknown id is a tool error (isError: true)",
+      "Test: tools/list includes both tools with readOnlyHint; the AI Prefill tool set does not include them",
+      "Test: no write statement under src/Tools/, src/Mcp/ or mcp/; results never include usernames, password hashes or tokens",
+      "Manual: Claude Code or Claude Desktop lists and runs list_work_orders; recorded as evidence"
+    ],
+    "evidence": [],
+    "notes": "User decisions 2026-12-03 (ADR 0002 amendment): list + detail, MCP clients only, descriptions as is. Anonymization stays open (docs/risks-and-open-questions.md)."
   },
   {
     "id": "ai-messages-adapter",
@@ -397,7 +417,7 @@
     "id": "ai-agent-loop",
     "area": "ai",
     "title": "Agent loop relays tool calls between the LLM and the read tools",
-    "user_visible_behavior": "Given a description and the creator's identity, the connector offers the ToolRegistry read tools to the LLM and runs each tool call in-process until a final JSON answer (location, L1/L2/L3, assignee, notes) or the iteration cap. No subprocess, no MCP client.",
+    "user_visible_behavior": "Given a description and the creator's identity, the connector offers the ToolRegistry read tools flagged for AI Prefill (the catalog tools, not the work-order tools) to the LLM and runs each tool call in-process until a final JSON answer (location, L1/L2/L3, assignee, notes) or the iteration cap. No subprocess, no MCP client.",
     "depends_on": [
       "ai-messages-adapter",
       "mcp-read-tools"

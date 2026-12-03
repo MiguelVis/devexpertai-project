@@ -53,7 +53,7 @@ Optional hardening, not part of the PoC unless the user asks: a MariaDB user wit
 
 ### 5. Minimal data, one place for future anonymization
 
-- Each tool returns an explicit list of fields, never `SELECT *`. Tools never return password hashes, usernames, tokens, the AI Prefill log or work-order free text.
+- Each tool returns an explicit list of fields, never `SELECT *`. Tools never return password hashes, usernames, tokens or the AI Prefill log. Work-order descriptions are returned only by the MCP-only work-order tools (amendment below).
 - PoC tools:
 
   | Tool | Input | Returns |
@@ -62,7 +62,7 @@ Optional hardening, not part of the PoC unless the user asks: a MariaDB user wit
   | `list_typologies` | `level` (1-3), `parent_id` (required for 2 and 3) | id, name, parent id; L3 also its default priority code |
   | `list_assignable_users` | none | id, first name, last names |
 
-- No work-order read tool in the PoC: work orders carry free-text descriptions, which are the most likely place for private data.
+- Work-order read tools were added later; see the amendment of 2026-12-03 below.
 - Every result passes through `ToolRegistry::call()`, so an output filter (e.g. anonymization) can be added there once, for the app and for MCP alike. Both paths send results to an LLM provider, so the same policy should apply to both. The decision itself stays open in `docs/risks-and-open-questions.md`.
 
 ### 6. No service account, no MCP key for stdio
@@ -73,6 +73,22 @@ Optional hardening, not part of the PoC unless the user asks: a MariaDB user wit
 ### 7. Protocol scope of the MCP server
 
 Enough for Claude Code and Claude Desktop, not just our own tests: `initialize` with protocol version negotiation, `notifications/initialized`, `ping`, `tools/list`, `tools/call`. Errors as JSON-RPC errors (`-32700` parse error, `-32600` invalid request, `-32601` method not found, `-32602` invalid params). Tool failures as a `tools/call` result with `isError: true`. STDOUT carries only JSON-RPC; anything else (warnings, logs) goes to STDERR. `mcp/server.php` finds `config/config.php` relative to its own file, so it works when started from any directory.
+
+### Amendment (2026-12-03): work-order read tools, MCP clients only
+
+User decisions:
+
+- Two more read tools, mirroring the `get-work-orders` and `get-work-order` endpoints and reusing their read-only query class:
+
+  | Tool | Input | Returns |
+  | --- | --- | --- |
+  | `list_work_orders` | optional filters: `status` (status code), `location_id`, `assignee_user_id`, `open_only` (bool); `limit` (default 20, max 100) | newest first: id, created at, status code, priority code, location (id, name), L1/L2/L3 names, assignee (id, first name, last names) or null, description |
+  | `get_work_order` | `id` | all fields of one work order (creator and assignee as id, first name, last names; L1/L2/L3 ids and names; status and priority codes; description) and its ordered status history (timestamp, status code, user) |
+
+- **MCP clients only.** Each tool in `ToolRegistry` declares whether it is offered to AI Prefill. The three catalog tools are; the work-order tools are not: prefill does not need past work orders, and leaving them out keeps prompts shorter and sends less private data to the LLM provider. `tools/list` returns every tool; the agent loop offers only the prefill tools.
+- **Descriptions returned as is** for the PoC. Anonymization stays an open question; if adopted, it goes in `ToolRegistry::call()` as planned.
+- Still read-only: no create, modify or delete tool. Unknown work-order ids are a tool error (`isError: true`), not an empty result.
+- Delivered by the feature `mcp-work-order-tools`, after `mcp-read-tools`, `api-get-work-orders` and `api-get-work-order`.
 
 ## Alternatives Considered
 

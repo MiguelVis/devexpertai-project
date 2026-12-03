@@ -311,3 +311,10 @@
 
 - Independent validator: accept. Re-ran `./init.sh` on `hm_api_get_users` (60 files, 0 syntax errors; 182 tests, 0 failures; no SKIP), `user_catalog` 14/0, `api` 89/0. `UserCatalog` is the single read-only query (`SELECT id, first_name, last_names FROM users ORDER BY id`, no I/O, `src/Catalog` scan passes); `get-users` wrapped in `ProtectedEndpoint`; no filter or service account; tests use random fixture users and passwords; in-memory scan mutations (username, `SELECT *`, password_hash) caught. Code-mutation checks (a)-(f) and the 8108 smoke not re-run (permissions); implementer evidence accepted, HTTP covered by Scenario 7. Low finding only (Scenario 5 literal-count deviation, disclosed). Status: `accepted`.
 - Next best step: `api-create-work-order` / `mcp-read-tools`; `list_assignable_users` must call `UserCatalog::assignableUsers()`.
+
+### Session 010 (work-order read tools decision)
+
+- Date: 2026-12-03
+- User decisions: add work-order read tools to the MCP server: `list_work_orders` (filters, newest first, limit) and `get_work_order` (detail with status history); MCP clients only, not offered to AI Prefill; descriptions returned as is (anonymization still open).
+- Recorded as an amendment to ADR 0002; `docs/technical-discovery.md`, `CONTEXT.md`, `CONSTRAINTS.md`, `docs/risks-and-open-questions.md` updated. `feature_list.json`: new feature `mcp-work-order-tools` (after `mcp-read-tools`, `api-get-work-orders`, `api-get-work-order`); `mcp-read-tools` gets the per-tool AI Prefill flag; `api-get-work-orders` / `api-get-work-order` put their queries in a shared read-only class; `ai-agent-loop` offers only the prefill tools.
+- Next best step: `api-create-work-order`, `mcp-read-tools`, `ai-messages-adapter`.
