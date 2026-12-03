@@ -3,7 +3,7 @@
 //
 // Register an endpoint (name must match ^[a-z0-9]+(-[a-z0-9]+)*$). Every endpoint except 'login'
 // MUST be wrapped in App\Auth\ProtectedEndpoint (api-token-guard; enforced by
-// tests/api/token_guard_test.php), as get-location-types and get-locations below are.
+// tests/api/token_guard_test.php), as the catalog endpoints below are.
 //
 // The wrapper answers 401 UNAUTHENTICATED without a live `Authorization: Bearer <token>` and
 // otherwise calls the handler with the token's technician: take the acting user only from
@@ -16,10 +16,12 @@
 
 declare(strict_types=1);
 
+use App\Api\BodyField;
 use App\Api\Request;
 use App\Auth\LoginHandler;
 use App\Auth\ProtectedEndpoint;
 use App\Catalog\LocationCatalog;
+use App\Catalog\TypologyCatalog;
 use App\Config;
 
 return [
@@ -34,5 +36,28 @@ return [
     // POST api/get-locations: every location with its type, by id (docs/specs/api-location-catalog.md). Body ignored.
     'get-locations' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => ['locations' => LocationCatalog::fromConfig(Config::loadDefault())->locations()]
+    ),
+
+    // POST api/get-level-1-typologies: every L1 typology, by id (docs/specs/api-typology-catalog.md). Body ignored.
+    'get-level-1-typologies' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => ['level1_typologies' => TypologyCatalog::fromConfig(Config::loadDefault())->level1Typologies()]
+    ),
+
+    // POST api/get-level-2-typologies: L2 children of {"level1_typology_id": <int >= 1>}, by id.
+    // A malformed id is a 422 before config is loaded; an unknown parent gives [].
+    'get-level-2-typologies' => ProtectedEndpoint::fromDefaultConfig(
+        static function (Request $request): array {
+            $id = BodyField::positiveId($request->body, 'level1_typology_id', 'Indica una tipología 1 válida.');
+            return ['level2_typologies' => TypologyCatalog::fromConfig(Config::loadDefault())->level2Typologies($id)];
+        }
+    ),
+
+    // POST api/get-level-3-typologies: L3 children of {"level2_typology_id": <int >= 1>} with their
+    // default priority {code, name}, by id. Same id rule as get-level-2-typologies.
+    'get-level-3-typologies' => ProtectedEndpoint::fromDefaultConfig(
+        static function (Request $request): array {
+            $id = BodyField::positiveId($request->body, 'level2_typology_id', 'Indica una tipología 2 válida.');
+            return ['level3_typologies' => TypologyCatalog::fromConfig(Config::loadDefault())->level3Typologies($id)];
+        }
     ),
 ];

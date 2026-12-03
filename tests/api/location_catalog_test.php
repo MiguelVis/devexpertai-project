@@ -108,7 +108,7 @@ $runPhp = static function (string $code): string {
 };
 
 $tests = [
-    'Scenario 4: routes are exactly login, get-location-types, get-locations; both new ones protected; requiring routes.php loads nothing' => function () use ($runPhp): void {
+    'Scenario 4: routes are exactly the six of routes.php; every one but login protected; requiring routes.php loads nothing' => function () use ($runPhp): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -121,7 +121,10 @@ $tests = [
         assert_true(is_array($result), 'subprocess returned a result:');
         assert_same(
             [
-                'protected' => ['login' => false, 'get-location-types' => true, 'get-locations' => true],
+                'protected' => [
+                    'login' => false, 'get-location-types' => true, 'get-locations' => true,
+                    'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
+                ],
                 'config_file' => false,
                 'config_class' => false,
                 'connection_class' => false,
