@@ -201,7 +201,7 @@ $tests = [
             @unlink($outPath);
         }
         assert_same(
-            ['keys' => ['login'], 'config_file' => false, 'config_class' => false, 'handler_class' => false, 'connection_class' => false],
+            ['keys' => ['login', 'get-location-types', 'get-locations'], 'config_file' => false, 'config_class' => false, 'handler_class' => false, 'connection_class' => false],
             json_decode($output, true),
             'subprocess result:'
         );

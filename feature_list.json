@@ -163,12 +163,19 @@
     "depends_on": [
       "api-token-guard"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: both endpoints return seed data with a valid token and 401 without"
     ],
-    "evidence": [],
-    "notes": "Flat list, one hotel. The query lives in a shared read-only class reused by the list_locations read tool (ADR 0002)."
+    "evidence": [
+      "Implementer 2026-12-03, worktree DB hm_api_location_catalog only. ./init.sh -> 'Syntax check: 55 files, 0 errors', '150 tests, 0 failures', '== Gate passed ==', no SKIP line (baseline before the change: 53 files, 137 tests).",
+      "php tests/run.php location_catalog -> 13 tests, 0 failures (6 connection-free, 7 live incl. HTTP over php -S -t public); php tests/run.php api -> 57 tests, 0 failures.",
+      "Negative checks (temporary, reverted; md5 of src/Api/routes.php and src/Catalog/LocationCatalog.php identical before/after): (a) get-locations registered without ProtectedEndpoint -> 5 FAIL incl. token_guard Scenario 6 and location_catalog Scenario 4/3/3-live/7; (b) l.* in the locations query -> Scenario 5 FAIL (/\\w\\.\\*/), SELECT * in the types query -> Scenario 5 FAIL; (c) dropping the (int) casts -> 0 FAIL because PHP 8.2 mysqlnd already returns native ints for INT columns (cast kept as a guard), so ids were mutated to (string) instead -> 4 FAIL (Scenario 1/2 class and routes, order test, Scenario 7); (d) both ORDER BY removed -> 5 FAIL (types come back in name order via the unique index); only the locations ORDER BY removed -> 4 FAIL; ORDER BY l.name -> 5 FAIL.",
+      "Manual smoke on php -S 127.0.0.1:8106 -t public (scratch script, Seeder::run with random in-memory passwords, server via array-form proc_open stopped in finally; statuses and counts only): login 200; get-location-types 200, 3 items Habitación|Zona común|Establecimiento, raw body unescaped; get-locations 200 with body {\"location_type_id\":2}, 67 items, integer ids, id 34 = 214/Habitación, id 61 = Piscina/Zona común, id 67 = Demo Hotel/Establecimiento; no header 401 UNAUTHENTICATED and GET 405 Allow: POST on both endpoints. Schema re-applied afterwards (users 0, locations 0, statuses 5); scratch script deleted; tasklist shows only the two pre-existing php.exe (PIDs 9716, 31160, from other sessions).",
+      "Real technician passwords and the LLM key were never read into output or printed; no token or hash printed. XAMPP Apache Authorization check not run (not part of this feature; post-merge step in docs/risks-and-open-questions.md).",
+      "Independent validator 2026-12-03: accept. Re-ran ./init.sh (55 files 0 syntax errors, 150 tests 0 failures, no SKIP, DB hm_api_location_catalog) and php tests/run.php api (57/0). Eight temporary mutations (restored byte-identical by md5): unwrapping either endpoint, SELECT l.*, ORDER BY l.name, types ORDER BY removed, location id or nested type id as (string) all caught; dropping the (int) casts alone -> 0 FAIL (mysqlnd native ints; deviation accepted). Own smoke on php -S 127.0.0.1:8106 with random in-memory seed passwords: login 200; types 200 (3); locations 200 (67, int ids); no header / unknown token 401 UNAUTHENTICATED; GET 405. Schema re-applied; secret scan of the diff clean (booleans only)."
+    ],
+    "notes": "Flat list, one hotel. The query lives in a shared read-only class reused by the list_locations read tool (ADR 0002). App\\Catalog\\LocationCatalog (src/Catalog/LocationCatalog.php): locationTypes() / locations(), one connection per call, explicit columns, ORDER BY id. Post-merge: check http://localhost/devexpertai/api/get-location-types with and without a Bearer token (XAMPP Authorization pass-through)."
   },
   {
     "id": "api-typology-catalog",
