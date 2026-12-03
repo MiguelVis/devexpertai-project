@@ -6,13 +6,13 @@ None. Discovery is sufficient to plan the MVP slice. The first research task bel
 
 ## Implementation-Time Questions
 
-- **Token lifetime:** *initial stance:* 8 hours, with no refresh. Logging in again issues a new token.
 - **Editable fields:** which work order fields can a manual edit change? *Initial stance:* everything except creator, created at and description.
 - **Anonymizing read results:** do the read tools need to anonymize private data (e.g. people's names) before results reach an LLM provider or an external MCP client? *Initial stance (user, 2026-12-01):* decide later. The PoC tools return only the fields they need, there is no work-order read tool, and every result passes through `ToolRegistry::call()`, where a filter can be added ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
 - **Seed data:** resolved 2026-11-30. The user provided the typology tree, locations and technicians in `docs/seed-data.md`; technician passwords are individual and live only in `config/config.php`.
 
 ## Resolved
 
+- **Token lifetime** (decided in `api-login`): 8 hours from `config auth.token_ttl_hours`, no refresh, no sliding expiry. Logging in again issues a new token; earlier tokens stay valid until they expire. Expiry is stored in UTC.
 - **Test tooling** (decided in `bootstrap-project-skeleton`): plain PHP test scripts run by `php tests/run.php`. PHPUnit is not approved.
 - **`proc_open` from Apache `mod_php`** (was open for `ai-agent-loop`): no longer needed. Since [ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md) the app calls the read tools in-process and never starts a subprocess; only tests and MCP clients start `mcp/server.php`.
 - **Stdio subprocess on Windows** (spike `spike-stdio-subprocess-windows`): works, with the transport and read strategy below. Findings follow.

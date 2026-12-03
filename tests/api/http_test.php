@@ -40,7 +40,7 @@ return [
         $server = start_dev_server(APP_ROOT . '/public');
         try {
             $base = $server['base_url'];
-            $paths = ['/api/no-such-endpoint', '/api/', '/api/Login', '/api/a/b', '/api/index.php/no-such-endpoint', '/api/login?x=1'];
+            $paths = ['/api/no-such-endpoint', '/api/', '/api/Login', '/api/a/b', '/api/index.php/no-such-endpoint', '/api/no-such-endpoint?x=1'];
             foreach ($paths as $path) {
                 http_assert_api_error(http_request('POST', $base . $path, '{}'), 404, 'NOT_FOUND', 'Endpoint no encontrado.', "POST {$path}");
             }

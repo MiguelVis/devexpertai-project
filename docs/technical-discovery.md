@@ -47,6 +47,7 @@ See [ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md).
 ## Authentication and Authorization
 
 - `POST /login` checks the username and password (`password_hash` / `password_verify`) and returns a random token stored server-side with an expiry. Every other endpoint requires the token. All endpoints are POST.
+- Implemented by `api-login` (`App\Auth\LoginHandler`): the token is 64 hex chars, stored only as its SHA-256 in `auth_tokens.token_hash`; it lives `auth.token_ttl_hours` (default 8) with no refresh; `created_at` / `expires_at` are UTC (`UTC_TIMESTAMP()`), and the response is `{"token","expires_at":"...Z","user":{"id","first_name","last_names"}}`. Bad credentials of any kind get one identical 401 `INVALID_CREDENTIALS`. Contract details in `ARCHITECTURE.md` API.
 - `POST /logout` revokes the token. Expired tokens are rejected.
 - Routing, the POST-only rule and the single JSON error shape `{"error":{"code","message"[,"fields"]}}` are implemented once in `App\Api\Router` (feature `api-post-json-router`); endpoints are URLs `api/<endpoint>` registered in `src/Api/routes.php`. See `ARCHITECTURE.md` API for codes, statuses and check order.
 - There is one role: any valid user token can call every endpoint. Per-endpoint permissions are deferred.
