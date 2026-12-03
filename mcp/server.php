@@ -7,7 +7,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/../src/bootstrap.php';
 
-$server = new App\Mcp\Server(null, static function (string $line): void {
+// Config and the database are loaded only when a tool runs (script-relative via APP_ROOT).
+$server = new App\Mcp\Server(App\Tools\ToolRegistry::fromDefaultConfig(), static function (string $line): void {
     fwrite(STDERR, $line . "\n");
 });
 

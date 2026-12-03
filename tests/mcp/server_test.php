@@ -130,7 +130,8 @@ return [
         mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":5}', -32600, 1);
         // Rule 7: unknown methods, including the ones this slice does not support.
         mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":"nope"}', -32601, 1);
-        mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x"}}', -32601, 1);
+        // tools/call exists since mcp-read-tools: without a provider every tool is unknown (-32602).
+        mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x"}}', -32602, 1);
         mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":"resources/list"}', -32601, 1);
         mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":"prompts/list"}', -32601, 1);
         mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":1,"method":"nope","params":5}', -32601, 1);
@@ -192,6 +193,11 @@ return [
             {
                 return [$this->definition];
             }
+
+            public function callTool(string $name, array $arguments): ?array
+            {
+                return null;
+            }
         };
         $server = new Server($provider);
         $raw = $server->handleLine('{"jsonrpc":"2.0","id":1,"method":"tools/list"}');
@@ -208,6 +214,11 @@ return [
             public function listTools(): array
             {
                 throw new RuntimeException('secret detail');
+            }
+
+            public function callTool(string $name, array $arguments): ?array
+            {
+                return null;
             }
         };
         $lines = [];
@@ -231,6 +242,11 @@ return [
             {
                 return $this->tools;
             }
+
+            public function callTool(string $name, array $arguments): ?array
+            {
+                return null;
+            }
         };
         $lines = [];
         $log = static function (string $line) use (&$lines): void {
@@ -251,19 +267,123 @@ return [
             {
                 throw new LogicException('boom');
             }
+
+            public function callTool(string $name, array $arguments): ?array
+            {
+                return null;
+            }
         };
         mcp_test_assert_error(new Server($provider), '{"jsonrpc":"2.0","id":1,"method":"tools/list"}', -32603, 1);
     },
 
-    'src/Mcp performs no I/O' => static function (): void {
-        $files = glob(APP_ROOT . '/src/Mcp/*.php') ?: [];
-        assert_true(count($files) >= 2, 'Expected Server.php and ToolProvider.php under src/Mcp/.');
-        $forbidden = '/\b(echo|print|printf|fwrite|fputs|STDOUT|STDERR|STDIN|error_log|file_put_contents|exit|die)\b|php:\/\/|header\(/';
-        foreach ($files as $file) {
-            $source = (string) file_get_contents($file);
-            if (preg_match($forbidden, $source, $match) === 1) {
-                throw new TestFailure(basename($file) . " contains forbidden I/O token '{$match[0]}'.");
+    'src/Mcp and src/Tools perform no I/O (recursive scan)' => static function (): void {
+        $forbidden = '/\b(echo|print|printf|print_r|var_dump|fwrite|fputs|fopen|fread|fgets|readfile|file_get_contents'
+            . '|STDOUT|STDERR|STDIN|error_log|file_put_contents|exit|die)\b|php:\/\/|header\(/';
+        foreach (['src/Mcp' => 2, 'src/Tools' => 6] as $dir => $minimum) {
+            $files = [];
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(APP_ROOT . '/' . $dir, FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if ($file->isFile() && $file->getExtension() === 'php') {
+                    $files[] = $file->getPathname();
+                }
+            }
+            assert_true(count($files) >= $minimum, "Expected at least {$minimum} PHP files under {$dir}/, got " . count($files) . '.');
+            foreach ($files as $file) {
+                $source = (string) file_get_contents($file);
+                if (preg_match($forbidden, $source, $match) === 1) {
+                    $relative = str_replace('\\', '/', substr($file, strlen(APP_ROOT) + 1));
+                    throw new TestFailure("{$relative} contains forbidden I/O token '{$match[0]}'.");
+                }
             }
         }
+    },
+
+    'tools/call: bad params and unknown tools are -32602, with and without a provider' => static function (): void {
+        $calls = new ArrayObject();
+        $provider = new class ($calls) implements ToolProvider {
+            public function __construct(private ArrayObject $calls)
+            {
+            }
+
+            public function listTools(): array
+            {
+                return [];
+            }
+
+            public function callTool(string $name, array $arguments): ?array
+            {
+                $this->calls[] = [$name, $arguments];
+                return $name === 'known' ? ['isError' => false, 'data' => ['ok' => true]] : null;
+            }
+        };
+        foreach ([new Server(), new Server($provider)] as $server) {
+            foreach ([
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call"}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":[]}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":5}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":""}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":null}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"known","arguments":[]}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"known","arguments":"x"}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"known","arguments":null}}',
+                '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nope"}}',
+            ] as $line) {
+                mcp_test_assert_error($server, $line, -32602, 1);
+            }
+        }
+        assert_same([['nope', []]], $calls->getArrayCopy(), 'Only the well-formed unknown call reached the provider:');
+        // Absent arguments = [], arguments converted shallowly, _meta ignored; works before initialize.
+        $raw = (new Server($provider))->handleLine('{"jsonrpc":"2.0","id":"c","method":"tools/call","params":{"name":"known","_meta":{"progressToken":1},"arguments":{"a":{"b":1}}}}');
+        assert_same('{"jsonrpc":"2.0","id":"c","result":{"content":[{"type":"text","text":"{\"ok\":true}"}],"structuredContent":{"ok":true},"isError":false}}', $raw);
+        assert_true($calls[1][1]['a'] instanceof stdClass, 'Nested argument objects stay stdClass (shallow conversion).');
+    },
+
+    'tools/call: a tool error and a tool failure are isError results; other throwables stay -32603' => static function (): void {
+        $provider = new class implements ToolProvider {
+            public function listTools(): array
+            {
+                return [];
+            }
+
+            public function callTool(string $name, array $arguments): ?array
+            {
+                return match ($name) {
+                    'bad_args' => ['isError' => true, 'message' => 'Bad "arg".'],
+                    'boom' => throw new RuntimeException("secret detail\nline 2"),
+                    'unencodable' => ['isError' => false, 'data' => ['x' => "bad \xff utf8"]],
+                    'malformed' => ['isError' => false, 'data' => 'not an array'],
+                    'empty' => ['isError' => false, 'data' => []],
+                    default => null,
+                };
+            }
+        };
+        $lines = [];
+        $server = new Server($provider, static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+        assert_same(
+            '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Bad \"arg\"."}],"isError":true}}',
+            $server->handleLine('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"bad_args","arguments":{"level":"3"}}}')
+        );
+        assert_same([], $lines, 'A tool error is not logged.');
+
+        $raw = $server->handleLine('{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"boom","arguments":{"secret_arg":"v"}}}');
+        assert_same('{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Tool execution failed."}],"isError":true}}', $raw);
+        assert_same(1, count($lines), 'Exactly one log line for a tool failure.');
+        assert_true(str_starts_with($lines[0], 'MCP tools/call boom: RuntimeException: secret detail line 2 at '), 'Log line: ' . $lines[0]);
+        assert_true(!str_contains($lines[0], 'secret_arg'), 'Arguments are never logged.');
+
+        mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"unencodable"}}', -32603, 3);
+        mcp_test_assert_error($server, '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"malformed"}}', -32603, 4);
+        assert_same(3, count($lines), 'Throwables outside callTool() keep rule 9 with one log line each.');
+        assert_true(str_starts_with($lines[1], 'MCP tools/call: JsonException: '), $lines[1]);
+        assert_true(str_starts_with($lines[2], 'MCP tools/call: UnexpectedValueException: '), $lines[2]);
+
+        assert_same(
+            '{"jsonrpc":"2.0","id":5,"result":{"content":[{"type":"text","text":"{}"}],"structuredContent":{},"isError":false}}',
+            $server->handleLine('{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"empty"}}'),
+            'An empty payload is still an object:'
+        );
     },
 ];
