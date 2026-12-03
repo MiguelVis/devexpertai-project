@@ -360,7 +360,7 @@
     "id": "mcp-read-tools",
     "area": "mcp",
     "title": "Read tools shared by AI Prefill and the MCP server",
-    "user_visible_behavior": "ToolRegistry (src/Tools/) holds the read-only tools list_locations, list_typologies (level, parent_id) and list_assignable_users, each returning an explicit list of fields from the shared catalog queries; the MCP server lists them (readOnlyHint: true) and runs them through tools/call.",
+    "user_visible_behavior": "ToolRegistry (src/Tools/) holds the read-only tools list_locations, list_typologies (level, optional parent_id; without it, every item of that level with its L1/L2 names) and list_assignable_users, each returning an explicit list of fields from the shared catalog queries; the MCP server lists them (readOnlyHint: true) and runs them through tools/call.",
     "depends_on": [
       "mcp-server-handshake",
       "api-location-catalog",
@@ -369,7 +369,7 @@
     ],
     "status": "not_started",
     "verification": [
-      "Test: tool results match seed data, through ToolRegistry and through Server tools/call",
+      "Test: tool results match seed data, through ToolRegistry and through Server tools/call, including list_typologies(level=3) without parent_id (22 items with L1/L2 names)",
       "Test: the tool list is exactly the three read tools, each with readOnlyHint and flagged for AI Prefill, and no write tool is exposed",
       "Test: no INSERT/UPDATE/DELETE/REPLACE/DDL statement under src/Tools/, src/Mcp/ or mcp/",
       "Manual: Claude Code (claude mcp add) or Claude Desktop lists the tools and runs one; recorded as evidence"
@@ -381,7 +381,7 @@
     "id": "mcp-work-order-tools",
     "area": "mcp",
     "title": "Work-order read tools for MCP clients",
-    "user_visible_behavior": "The MCP server lists and runs two more read-only tools: list_work_orders (optional filters status code, location_id, assignee_user_id, open_only; newest first; limit default 20, max 100) and get_work_order (id; all fields plus the ordered status history). They reuse the read-only work-order query class of get-work-orders / get-work-order, return descriptions as is, and are not offered to AI Prefill.",
+    "user_visible_behavior": "The MCP server lists and runs two more read-only tools. list_work_orders: all filters optional, combined with AND (status, priority, open_only, location_id, location_type, level1/2/3_typology_id, assignee_user_id, creator_user_id, created_from, created_to; limit default 20 max 100, offset), newest first, each item with status/priority {code, name}, location with type, L1/L2/L3, creator, assignee and description, plus total and has_more. get_work_order: id required; all fields plus the ordered status history. They reuse the read-only work-order query class of get-work-orders / get-work-order, return descriptions as is, and are not offered to AI Prefill.",
     "depends_on": [
       "mcp-read-tools",
       "api-get-work-orders",
@@ -389,13 +389,14 @@
     ],
     "status": "not_started",
     "verification": [
-      "Test: list_work_orders results and each filter match created work orders, newest first, limit enforced; get_work_order returns full detail and history; unknown id is a tool error (isError: true)",
-      "Test: tools/list includes both tools with readOnlyHint; the AI Prefill tool set does not include them",
+      "Test: list_work_orders with no filter, each filter alone and a combination (e.g. priority HIGH + location_type Habitación + open_only) match created work orders, newest first; limit/offset, total and has_more are correct",
+      "Test: unknown status/priority code or wrongly typed value is a tool error naming the valid values; a well-formed id with no match returns [] with total 0; get_work_order returns full detail and history, unknown id is a tool error",
+      "Test: tools/list includes both tools with readOnlyHint and code enums in their input schemas; the AI Prefill tool set does not include them",
       "Test: no write statement under src/Tools/, src/Mcp/ or mcp/; results never include usernames, password hashes or tokens",
       "Manual: Claude Code or Claude Desktop lists and runs list_work_orders; recorded as evidence"
     ],
     "evidence": [],
-    "notes": "User decisions 2026-12-03 (ADR 0002 amendment): list + detail, MCP clients only, descriptions as is. Anonymization stays open (docs/risks-and-open-questions.md)."
+    "notes": "User decisions 2026-12-03 (ADR 0002 amendment): list + detail, MCP clients only, descriptions as is, every structured field filterable, all filters optional. No free-text search in the PoC. Example: 'rooms with a wifi issue' = list_typologies(level=3) then list_work_orders(level3_typology_id, location_type=Habitación, open_only). Anonymization stays open (docs/risks-and-open-questions.md)."
   },
   {
     "id": "ai-messages-adapter",

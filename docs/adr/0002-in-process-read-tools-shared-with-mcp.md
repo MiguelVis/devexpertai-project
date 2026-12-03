@@ -59,7 +59,7 @@ Optional hardening, not part of the PoC unless the user asks: a MariaDB user wit
   | Tool | Input | Returns |
   | --- | --- | --- |
   | `list_locations` | none | id, name, location type name |
-  | `list_typologies` | `level` (1-3), `parent_id` (required for 2 and 3) | id, name, parent id; L3 also its default priority code |
+  | `list_typologies` | `level` (1-3); optional `parent_id` | id, name, parent id; L3 also its default priority code. Without `parent_id`: every item of that level with its L1/L2 names (amended 2026-12-03) |
   | `list_assignable_users` | none | id, first name, last names |
 
 - Work-order read tools were added later; see the amendment of 2026-12-03 below.
@@ -82,8 +82,10 @@ User decisions:
 
   | Tool | Input | Returns |
   | --- | --- | --- |
-  | `list_work_orders` | optional filters: `status` (status code), `location_id`, `assignee_user_id`, `open_only` (bool); `limit` (default 20, max 100) | newest first: id, created at, status code, priority code, location (id, name), L1/L2/L3 names, assignee (id, first name, last names) or null, description |
-  | `get_work_order` | `id` | all fields of one work order (creator and assignee as id, first name, last names; L1/L2/L3 ids and names; status and priority codes; description) and its ordered status history (timestamp, status code, user) |
+  | `list_work_orders` | all optional: `status`, `priority` (codes), `open_only`, `location_id`, `location_type`, `level1_typology_id`, `level2_typology_id`, `level3_typology_id`, `assignee_user_id`, `creator_user_id`, `created_from`, `created_to`; `limit` (default 20, max 100), `offset` (default 0) | newest first: id, created at, status and priority as `{code, name}`, location (id, name, type), L1/L2/L3 (id, name), creator and assignee (id, first name, last names; assignee may be null), description; plus `total` and `has_more` |
+  | `get_work_order` | `id` (required) | all fields of one work order (same shapes as the list) and its ordered status history (timestamp, status `{code, name}`, user) |
+
+- **Filters** are all optional and combine with AND; no filter returns every work order, one page at a time. The rule: `list_work_orders` can filter on every structured field it returns. Status and priority codes are enums in the input schema. An unknown code or a wrongly typed value is a tool error (`isError: true`) that names the valid values; a well-formed id that matches nothing returns an empty list with `total: 0`. No free-text search in the PoC (it can be added later as a `search` filter).
 
 - **MCP clients only.** Each tool in `ToolRegistry` declares whether it is offered to AI Prefill. The three catalog tools are; the work-order tools are not: prefill does not need past work orders, and leaving them out keeps prompts shorter and sends less private data to the LLM provider. `tools/list` returns every tool; the agent loop offers only the prefill tools.
 - **Descriptions returned as is** for the PoC. Anonymization stays an open question; if adopted, it goes in `ToolRegistry::call()` as planned.
