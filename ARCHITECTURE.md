@@ -45,6 +45,8 @@ db/
 mcp/server.php           stdio MCP transport for MCP clients such as Claude Code (see MCP Server); never started by the app
 spikes/                  throwaway spike scripts, linted by init.sh, never served or used by app code
   stdio-subprocess/      proc_open stdio child spike (child.php, client.php, run.php); findings in docs/risks-and-open-questions.md
+  llm-tool-calling/      Messages tool-calling round-trip spike (client.php, run.php, evidence/ with key-free run output);
+                         findings in docs/risks-and-open-questions.md
 logs/                    reserved, git-ignored runtime logs
 ```
 

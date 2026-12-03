@@ -32,6 +32,28 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 - **Recommendation for a parent of a stdio child** (originally the MCP client of `ai-agent-loop`; since ADR 0002 only tests that start `mcp/server.php`): use **socket descriptors** for the child's stdin and stdout (`['socket']`), non-blocking on both ends, with `stream_select` and a per-request deadline for writes and reads, an internal buffer split on `"\n"`, stderr to a file (or `NUL`), the environment as `getenv()` plus any extra variables, and a stop that closes stdin, waits a short grace period, then `proc_terminate`s, all in `finally`. Fallback if sockets ever fail: pipes with `fstat` size polling as above (slower, blocking writes).
 - **Research Task 2 status:** the transport part is answered here. Starting `php mcp/server.php` and completing `initialize` + `tools/list` is done by `mcp-server-handshake` (2026-12-01): `tests/mcp/stdio_test.php` starts the real script from the temp directory over socket descriptors, runs the handshake, gets only JSON-RPC lines on STDOUT and sees exit 0 on STDIN EOF.
 
+- **Tool calling on DevExpert inference** (spike `spike-llm-tool-calling`): **works**, with the caveats below. The Anthropic API round-trip was **not run** (no key; see Risks).
+
+### Spike findings: LLM tool calling
+
+Measured 2026-12-03 on XAMPP PHP 8.2.0 CLI, cURL 7.85.0 / OpenSSL 3.0.7 (TLS verification on, XAMPP CA bundle), plain `curl_*` calls. Code: `spikes/llm-tool-calling/` (`client.php` helpers, `run.php` CLI); evidence `spikes/llm-tool-calling/evidence/devexpert-20261203-194523.txt` (output plus redacted request/response bodies, no headers) and `evidence/anthropic-not-run.txt`; request/response handling kept reproducible offline by `tests/spikes/llm_tool_calling_test.php` (stub transport, 16 tests). One live run, **2 requests** spent.
+
+- **DevExpert: works.** `POST https://inference.devexpert.io/v1/messages` with headers `content-type: application/json`, `anthropic-version: 2023-06-01` and `Authorization: Bearer <key>` (the bearer form worked first time; `x-api-key` was not tried). Body: `model` `chat`, `max_tokens` 512, a Spanish `system`, one tool `list_locations` with `input_schema` `{"type":"object","properties":{}}` (accepted), one user message.
+  - Request 1: HTTP 200, 1640 ms, `stop_reason` `tool_use`, content blocks `[thinking, tool_use, text]`, `tool_use` `name` `list_locations`, `input` `{}`, usage 351 in / 69 out.
+  - Request 2 (assistant content echoed unchanged, including the `thinking` block, plus a user message with one `tool_result` carrying the same `tool_use_id` and the tool's JSON string as `content`): HTTP 200, 1492 ms, `stop_reason` `end_turn`, blocks `[text]`, usage 226 in + 256 `cache_read_input_tokens` / 70 out.
+  - Grounding: the final text named `ID: 37`, `Nombre: 214`, `Tipo: Habitación`, values that only the tool result contained.
+- **Caveats for `ai-messages-adapter` / `ai-agent-loop`:**
+  - **Unrequested `thinking` blocks.** DevExpert returned a `thinking` block (with a `signature` starting `litellm_encrypted_reasoning:`) although the request asked for none. Echoing it back unchanged was accepted; stripping it was not tested. Echo the assistant `content` array as received.
+  - **Block order is not fixed:** the `text` block came **after** the `tool_use` block. Iterate all blocks; do not assume the first is text.
+  - **`tool_use` ids are not `toolu_...`:** they look like `call_<base64-like>`, 133 characters. Treat ids as opaque strings: no format or length check, and do not size any stored field for short Anthropic-style ids.
+  - **Empty input `{}` vs PHP arrays:** `json_decode(..., true)` turns `{}` into `[]`, which re-encodes as `[]`. The spike decodes the response a second time as objects for the echo, so request 2 carried `"input":{}`. The adapter must keep empty objects as objects when echoing content (and when sending `properties`).
+  - **`model` echoes the alias `chat`**, not the backing model. The response `id` (`resp_` + base64) decodes to `litellm:custom_llm_provider:openai;...`: DevExpert is a LiteLLM proxy translating the Messages format to an OpenAI-style backend. The backing model is unknown and can change (risk below).
+  - **Extra/unfamiliar fields:** `stop_details: null` at top level; `usage.cache_read_input_tokens` on the second request. Ignore unknown fields.
+  - **Free-form final text:** without a JSON instruction the model answered in Markdown and asked a follow-up question. The prefill prompt must demand the fixed JSON result, and the backend must validate it.
+  - **Not observed:** parallel `tool_use` blocks (one tool was offered; the spike sends one `tool_result` per `tool_use` in one user message, covered by the stub test), `tool_choice`, errors, rate limits. One sample only: no claim about consistency across runs.
+- **Latency:** ~1.5-1.6 s per request, ~3.1 s for one tool round plus the final answer. Several tool rounds per prefill (location, L1/L2/L3, assignee) would likely stay within the 15 s target, but Research Task 3 still has to measure it.
+- **Anthropic API: not run** (user decision 2026-12-03: no key in `config/config.php`, `api_key` and `model` are `CHANGE_ME`). The script detects the placeholder, sends no request and exits 3. Same request code, with `x-api-key: <key>` instead of the bearer header. See Risks.
+
 ## Later / Not MVP
 
 - Hosting deployment, and with it a PWA and an HTTP MCP transport (one more entry file plus real authentication, ADR 0002).
@@ -50,7 +72,8 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 
 ## Risks
 
-- **Tool calling on DevExpert inference is undocumented,** and the `chat` alias's backing model can change. Prefill may fail or behave inconsistently on that provider.
+- **DevExpert's `chat` alias can change behind us.** Tool calling works there (measured 2026-12-03, see Spike findings: LLM tool calling), but it is undocumented, served through a LiteLLM proxy to an unknown OpenAI-style backend, and adds unrequested `thinking` blocks. A backend change could break tool calling or change block shapes; one sample says nothing about consistency.
+- **Anthropic API round-trip not run** (no key; user decision 2026-12-03). Tool calling on the Anthropic API is expected to work (it is the reference format), but the `x-api-key` path is unverified. Once a real `llm.providers.anthropic.api_key` and `model` are in `config/config.php`, run `php spikes/llm-tool-calling/run.php --provider=anthropic --save` (2 requests) and record the result here.
 - **Hand-written MCP server:** the handshake (`initialize` with version negotiation, `ping`, `tools/list`, JSON-RPC errors) is implemented and tested by `mcp-server-handshake`, but only against our own tests. It must still satisfy real clients (Claude Code, Claude Desktop); that check, and adding a newer protocol version if a client rejects `2025-11-25`, belong to `mcp-read-tools`. The app itself needs no MCP client ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
 - **Latency:** several tool-call rounds per prefill could exceed the 15-second target.
 - **Quota and key expiry** on DevExpert can block evaluation runs.
@@ -59,6 +82,6 @@ Measured 2026-11-30 on XAMPP PHP 8.2.0 ZTS x64 CLI (Windows 11), parent and chil
 
 ## Research Tasks
 
-1. A tool-calling spike: send one Messages request with a tool definition to both providers and confirm that `tool_use` and `tool_result` round-trip correctly.
+1. A tool-calling spike: send one Messages request with a tool definition to both providers and confirm that `tool_use` and `tool_result` round-trip correctly. *DevExpert done* (`spike-llm-tool-calling`, 2026-12-03: works, see Resolved); *Anthropic not run* (no key, see Risks).
 2. A stdio spike: PHP `proc_open` starts `php mcp/server.php` on XAMPP Windows, completes the initialize and tools/list exchange, and shuts down cleanly. *Transport part done* (`spike-stdio-subprocess-windows`, see Resolved); the initialize/tools/list part is done by `mcp-server-handshake` (2026-12-01). Since ADR 0002 the app does not start the server; tests and MCP clients do.
 3. Measure prefill latency on 3–5 samples per provider before building the UI.

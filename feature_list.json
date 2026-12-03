@@ -274,13 +274,20 @@
     "depends_on": [
       "bootstrap-project-skeleton"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Script output saved as evidence for each provider: tool_use received, tool_result accepted, final text returned",
       "Result (works / fails / caveats) recorded in docs/risks-and-open-questions.md"
     ],
-    "evidence": [],
-    "notes": "Highest risk: tool calling is undocumented on DevExpert (docs/risks-and-open-questions.md). Uses cURL only. Consumes DevExpert quota."
+    "evidence": [
+      "2026-12-03 implementer: DevExpert live run (1 run, 2 requests): php spikes/llm-tool-calling/run.php --provider=devexpert --save -> request 1 HTTP 200 1640 ms stop_reason tool_use blocks [thinking, tool_use, text] list_locations input {}; request 2 (tool_result with the same tool_use_id) HTTP 200 1492 ms end_turn; final text cites id 37 / 214; tool_use received: yes, tool_result accepted: yes, final text returned: yes, RESULT: PASS, exit 0. Evidence: spikes/llm-tool-calling/evidence/devexpert-20261203-194523.txt (key-free, no headers).",
+      "Anthropic: NOT RUN (user decision 2026-12-03, no key): run.php --provider=anthropic -> NOT RUN anthropic: llm.providers.anthropic.api_key is the CHANGE_ME placeholder ..., exit 3, no request. Evidence: spikes/llm-tool-calling/evidence/anthropic-not-run.txt. Not passed; open risk in docs/risks-and-open-questions.md.",
+      "Findings recorded in docs/risks-and-open-questions.md 'Spike findings: LLM tool calling' (works on DevExpert; caveats: unrequested thinking blocks, text after tool_use, call_... tool ids, {} vs [] on PHP decode, model alias echoed, LiteLLM proxy).",
+      "php tests/run.php llm -> 16 tests, 0 failures (stub transport only); ./init.sh -> 48 files 0 syntax errors, 123 tests 0 failures, Gate passed; run.php without args -> exit 2.",
+      "Negative checks (reverted): spike_llm_redact no-op -> 5 FAIL; tool_use_id dropped -> 2 FAIL. Key-leak scan (test 9) passes over spikes/llm-tool-calling/ incl. evidence, the risks doc, the spec, PROGRESS.md and feature_list.json.",
+      "2026-12-03 independent validator: accept (DevExpert round-trip only; Anthropic NOT RUN by user decision, open risk). Re-ran ./init.sh (123 tests, 0 failures, Gate passed), php tests/run.php llm (16/0), run.php no args (exit 2), --provider=anthropic [--save] (NOT RUN, exit 3, no request). Six mutation checks all caught. Key-leak scan (booleans only) clean over all changed files and git diff. 0 live calls by validator; saved DevExpert evidence judged consistent."
+    ],
+    "notes": "Highest risk: tool calling is undocumented on DevExpert (docs/risks-and-open-questions.md). Uses cURL only. Consumes DevExpert quota. DEVIATION (user decision 2026-12-03): only the DevExpert round-trip is required and was run; the Anthropic round-trip is NOT RUN (no key in config/config.php) and must not be read as passed. Ready command once a key and model exist: php spikes/llm-tool-calling/run.php --provider=anthropic --save."
   },
   {
     "id": "spike-stdio-subprocess-windows",

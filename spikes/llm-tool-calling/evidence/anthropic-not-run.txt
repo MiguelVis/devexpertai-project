@@ -1,0 +1,3 @@
+spike-llm-tool-calling, 2026-12-03T19:45:46Z: php spikes/llm-tool-calling/run.php --provider=anthropic --save
+NOT RUN anthropic: llm.providers.anthropic.api_key is the CHANGE_ME placeholder in config/config.php; add a real key and model, then re-run this command.
+exit code: 3 (NOT RUN: no HTTP request sent; user decision 2026-12-03, no Anthropic key)
