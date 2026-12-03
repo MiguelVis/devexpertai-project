@@ -32,7 +32,7 @@ The PHP backend runs the agent loop; see [ADR 0001](adr/0001-php-backend-runs-ag
 ### LLM providers
 
 - One provider interface with one implementation: the **Anthropic Messages adapter**. Each provider is configured with base URL, API key and model.
-- Priority configurations: the Anthropic API (Claude models), and DevExpert inference (`https://inference.devexpert.io/v1/messages`, model alias `chat`, bearer key).
+- Priority configurations: the Anthropic API (Claude models), and DevExpert inference (`https://inference.devexpert.io/v1/messages`, model alias `chat`, bearer key). Tool calling on DevExpert was measured in `spike-llm-tool-calling` (works, with caveats such as unrequested `thinking` blocks and `call_...` tool ids): see "Spike findings: LLM tool calling" in `docs/risks-and-open-questions.md`.
 - An OpenAI-compatible adapter can be added later behind the same interface.
 
 ### Read tools and MCP server
