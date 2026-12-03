@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `db-schema` (independent validator, 2026-11-27; merged in PR #2). Change Request 2 (priority code) merged in PR #3, 2026-11-30. Change Request 3 (status code) merged in PR #4, 2026-11-30. Also accepted and merged 2026-11-30: `api-post-json-router` (PR #7), `spike-stdio-subprocess-windows` (PR #8). ADR 0002 (in-process read tools shared with the MCP server) and `db-schema` Change Request 4 (no service account) accepted 2026-12-01 on branch `change/remove-service-account`.
-- Current next ready feature: `db-seed-data`
+- Last accepted feature: `api-location-catalog` (merged in PR #22, 2026-12-03). Merged so far: `bootstrap-project-skeleton`, `db-schema` (+ change requests 1-4, ADR 0002), `api-post-json-router`, `spike-stdio-subprocess-windows`, `db-seed-data`, `mcp-server-handshake`, `api-login`, `api-token-guard`, `spike-llm-tool-calling` (DevExpert only; Anthropic not run, no key), `api-location-catalog`.
+- Current next ready feature: `api-typology-catalog` (also ready: `api-get-users`, `ai-messages-adapter`)
 - Current blocker: none
-- Last verified at: 2026-12-01 (`./init.sh` exit 0, 63 tests, 0 failures, on `change/remove-service-account` with `hm_remove_service_account`)
+- Last verified at: 2026-12-03 (`./init.sh` exit 0 on `poc-mvp` @ 0afd72d; live DB tests skip in the main checkout by design; XAMPP `Authorization` check passed)
 
 ## Session Log
 
@@ -275,3 +275,9 @@
 - Known risk: XAMPP Apache `Authorization` pass-through still unverified (post-merge check by the orchestrator in the main checkout).
 - Status: `passing`, ready for independent validation. Next best step: validate `api-location-catalog`; after merge run the XAMPP check; then `api-typology-catalog`.
 - Validator (2026-12-03): **accept**. Re-ran `./init.sh` (55 files, 0 syntax errors; 150 tests, 0 failures, no SKIP, on `hm_api_location_catalog`) and `php tests/run.php api` (57/0). Eight temporary mutations, restored byte-identical: unwrapping either endpoint, `SELECT l.*`, `ORDER BY l.name`, types `ORDER BY` removed, location id or nested type id as `(string)` were all caught; dropping the `(int)` casts alone is not caught (mysqlnd native ints; deviation accepted). Own smoke on 8106 with random in-memory seed passwords: login 200; types 200 (3); locations 200 (67, int ids, id 34 `214`, id 61 `Piscina`, id 67 `Demo Hotel`); no header / unknown token 401; GET 405 `Allow: POST`. DB re-applied to baseline; secret scan clean. Low notes: `routes.php` working copy LF (normalized by `text=auto`). Status: `accepted`. Next: post-merge XAMPP `Authorization` check on `http://localhost/devexpertai/api/get-location-types`, then `api-typology-catalog`.
+
+### Session 009 (post-merge XAMPP Authorization check)
+
+- Date: 2026-12-03
+- Check run after PR #22 in the main checkout (`poc-mvp` @ 0afd72d, database `hotel_maintenance` seeded with the real technician passwords, never printed): through XAMPP Apache at `http://localhost/devexpertai/api/`, `login` -> 200 with a token; `get-location-types` with `Authorization: Bearer <token>` -> 200, 3 types; `get-locations` -> 200, 67 locations; no header -> 401 `UNAUTHENTICATED`; unknown token -> 401; GET -> 405. Apache passes `Authorization` to PHP; the risk is moved to Resolved in `docs/risks-and-open-questions.md`.
+- Next best step: `api-typology-catalog`, `api-get-users`, `ai-messages-adapter`.

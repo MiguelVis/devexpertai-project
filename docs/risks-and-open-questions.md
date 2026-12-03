@@ -14,6 +14,7 @@ None. Discovery is sufficient to plan the MVP slice. The first research task bel
 
 - **Token lifetime** (decided in `api-login`): 8 hours from `config auth.token_ttl_hours`, no refresh, no sliding expiry. Logging in again issues a new token; earlier tokens stay valid until they expire. Expiry is stored in UTC.
 - **Test tooling** (decided in `bootstrap-project-skeleton`): plain PHP test scripts run by `php tests/run.php`. PHPUnit is not approved.
+- **`Authorization` header under XAMPP mod_php** (from `api-token-guard`): **works.** Checked 2026-12-03 after PR #22 in the main checkout (`poc-mvp` @ 0afd72d, database `hotel_maintenance`): through `http://localhost/devexpertai/api/`, `login` 200 with a token; `get-location-types` with `Authorization: Bearer <token>` 200 (3 types); `get-locations` 200 (67); without the header 401 `UNAUTHENTICATED`; unknown token 401; GET 405. The `public/api/.htaccess` pass-through is enough; no `CGIPassAuth` needed.
 - **`proc_open` from Apache `mod_php`** (was open for `ai-agent-loop`): no longer needed. Since [ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md) the app calls the read tools in-process and never starts a subprocess; only tests and MCP clients start `mcp/server.php`.
 - **Stdio subprocess on Windows** (spike `spike-stdio-subprocess-windows`): works, with the transport and read strategy below. Findings follow.
 
@@ -78,7 +79,6 @@ Measured 2026-12-03 on XAMPP PHP 8.2.0 CLI, cURL 7.85.0 / OpenSSL 3.0.7 (TLS ver
 - **Latency:** several tool-call rounds per prefill could exceed the 15-second target.
 - **Quota and key expiry** on DevExpert can block evaluation runs.
 - **Hallucinated IDs** if backend validation is skipped. That validation is mandatory.
-- **`Authorization` header under XAMPP mod_php unverified** (from `api-token-guard`): Apache with mod_php may not pass `Authorization` to PHP. `public/api/.htaccess` copies it into the environment and `Request::headersFromServer` reads `REDIRECT_HTTP_AUTHORIZATION`, but this was tested only with `php -S` (the XAMPP Alias serves the main checkout). `api-location-catalog` adds the first production protected endpoints, verified only over `php -S` in its worktree. Post-merge check (orchestrator, main checkout): `POST http://localhost/devexpertai/api/get-location-types` with `Authorization: Bearer <token from POST api/login>` gets 200 with 3 location types, and without the header gets 401 `UNAUTHENTICATED`. Result: not yet run. If it still fails, add `CGIPassAuth On` or `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1` to the Alias snippet.
 
 ## Research Tasks
 
