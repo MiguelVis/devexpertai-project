@@ -161,7 +161,7 @@ $loadedProbe = 'function loaded_state(): array {'
     . ' "catalog_class" => class_exists("App\\\\Catalog\\\\TypologyCatalog", false)]; }';
 
 $tests = [
-    'Scenario 7: routes are exactly the six, the three typology ones protected; requiring routes.php loads nothing' => function () use ($runPhp, $loadedProbe): void {
+    'Scenario 7: routes are exactly the seven, the three typology ones protected; requiring routes.php loads nothing' => function () use ($runPhp, $loadedProbe): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';' . $loadedProbe
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -173,6 +173,7 @@ $tests = [
                 'protected' => [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
+                    'get-users' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,
