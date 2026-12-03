@@ -24,7 +24,18 @@
       "Bash(find *)",
       "Bash(mkdir *)",
       "Bash(cp config/config.example.php config/config.php)",
-      "Bash(tasklist *)"
+      "Bash(tasklist *)",
+      "Bash(pwd)",
+      "Bash(echo *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(sort *)",
+      "Bash(diff *)",
+      "Bash(file *)",
+      "Bash(md5sum *)",
+      "Bash(sha256sum *)"
     ],
     "deny": [
       "Bash(git push)",
@@ -46,6 +57,8 @@
       "Bash(curl *)",
       "Bash(npm *)",
       "Bash(composer *)",
+      "Read(config/config.php)",
+      "Read(config/mysql.cnf)",
       "Edit(config/config.php)",
       "Edit(config/mysql.cnf)",
       "Edit(.claude/**)",
