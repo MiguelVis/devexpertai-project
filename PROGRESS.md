@@ -350,3 +350,9 @@
 - Independent validator: accept. Re-ran `./init.sh` on `hm_mcp_read_tools` (68 files, 0 syntax errors; 198 tests, 0 failures; no SKIP); `tests/api/*` unmodified and green. Seed smoke: `list_typologies {level:3}` 22 items with L1/L2 names, level 2 → 10, level 1 → 3, `list_locations` 67, `list_assignable_users` 4 (id and names only); schema re-applied afterwards. Real `mcp/server.php` over stdio: 3 tools with `readOnlyHint:true`, argument errors as `isError` results, unknown tool -32602, exit 0. 13 code mutations plus `fopen`/`file_get_contents` probes in new subdirectories of `src/Mcp` and `src/Tools` each failed tests; all reverted. Low notes: missing space in `Server::JSON_FLAGS`; the `tools/call` failure log uses the client-supplied name (safe with `ToolRegistry`). Status: `accepted`.
 - Pending post-merge (not blocking): Claude Code / Claude Desktop registration check, by the orchestrator with the user.
 - Next best step: `ai-messages-adapter` / `ai-agent-loop` (use `ToolRegistry::prefillTools()` and `call()`), `mcp-work-order-tools`.
+
+### Session 011 (post-merge MCP client check)
+
+- Date: 2026-12-04
+- `mcp-read-tools` manual check, run after PR #30 in the main checkout (`poc-mvp` @ 9b92cf6, database `hotel_maintenance`): a one-off headless Claude Code run with `--mcp-config` (server `C:/xampp/php/php.exe mcp/server.php`) and `--strict-mcp-config`, tools limited to the three read tools, no `claude mcp add` and no settings changed. It listed the three tools and got: `list_typologies(level=3)` 22 items, 'Wifi no funciona' = Avería > Tecnología > Wifi no funciona, default `HIGH`; `list_locations` 67 (60 Habitación); `list_assignable_users` 4. Evidence in the `mcp-read-tools` entry of `feature_list.json`.
+- Next best step: `ai-messages-adapter`, then `ai-agent-loop`; `api-get-work-orders` / `api-get-work-order` (then `mcp-work-order-tools`).
