@@ -191,9 +191,9 @@ return [
         new Router(['login' => $ok, 'get-level-1-typologies' => $ok]);
     },
 
-    'route table ships exactly login, the location and the typology catalog routes and get-users, and every name is valid' => function (): void {
+    'route table ships exactly login, the location and the typology catalog routes, get-users and create-work-order, and every name is valid' => function (): void {
         $routes = require APP_ROOT . '/src/Api/routes.php';
-        assert_same(['login', 'get-location-types', 'get-locations', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-users'], array_keys($routes));
+        assert_same(['login', 'get-location-types', 'get-locations', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-users', 'create-work-order'], array_keys($routes));
         foreach ($routes as $name => $handler) {
             assert_true(is_callable($handler), "{$name} handler is callable:");
         }

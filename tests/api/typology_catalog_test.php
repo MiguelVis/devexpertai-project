@@ -161,7 +161,7 @@ $loadedProbe = 'function loaded_state(): array {'
     . ' "catalog_class" => class_exists("App\\\\Catalog\\\\TypologyCatalog", false)]; }';
 
 $tests = [
-    'Scenario 7: routes are exactly the seven, the three typology ones protected; requiring routes.php loads nothing' => function () use ($runPhp, $loadedProbe): void {
+    'Scenario 7: routes are exactly the eight, the three typology ones protected; requiring routes.php loads nothing' => function () use ($runPhp, $loadedProbe): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';' . $loadedProbe
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -173,7 +173,7 @@ $tests = [
                 'protected' => [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
-                    'get-users' => true,
+                    'get-users' => true, 'create-work-order' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,
@@ -335,6 +335,18 @@ $tests = [
         assert_throws(static fn () => $catalog->level1Typologies(), RuntimeException::class, 'L1 connects on call:');
         assert_throws(static fn () => $catalog->level2Typologies(1), RuntimeException::class, 'L2 connects on call:');
         assert_throws(static fn () => $catalog->level3Typologies(1), RuntimeException::class, 'L3 connects on call:');
+        assert_throws(static fn () => $catalog->level3Typology(1), RuntimeException::class, 'L3 by id connects on call:');
+    },
+
+    'level3Typology (api-create-work-order): connects only when called, once per call' => function (): void {
+        $calls = 0;
+        $catalog = new TypologyCatalog(static function () use (&$calls): PDO {
+            $calls++;
+            throw new RuntimeException('no database here');
+        });
+        assert_same(0, $calls, 'no connect at construction:');
+        assert_throws(static fn () => $catalog->level3Typology(1), RuntimeException::class, 'connect on call:');
+        assert_same(1, $calls, 'one connect per call:');
     },
 
     'Scenario 8: TypologyCatalog.php has the expected queries and no priority literals (code and name come from the JOIN)' => function (): void {
@@ -347,6 +359,8 @@ $tests = [
         assert_contains('JOIN priorities p ON p.id = t.default_priority_id', $code, 'L3 priority join:');
         assert_contains('WHERE t.level2_typology_id = ? ORDER BY t.id', $code, 'L3 filter and order:');
         assert_true(preg_match('/ORDER BY\s+(t\.)?name/i', $code) !== 1, 'never ordered by name:');
+        assert_contains('JOIN level2_typologies l2 ON l2.id = t.level2_typology_id', $code, 'L3 by id joins its L2:');
+        assert_contains('WHERE t.id = ?', $code, 'L3 by id filter:');
     },
 ];
 
@@ -431,6 +445,34 @@ $tests += [
         $piscina = $catalog->level3Typologies(7);
         assert_same([14, 15, 16, 17], array_column($piscina, 'id'), 'Piscina ids:');
         assert_same(['HIGH', 'LOW', 'LOW', 'HIGH'], array_column(array_column($piscina, 'default_priority'), 'code'), 'Piscina priority codes:');
+    },
+
+    'level3Typology (api-create-work-order): every seeded L3 by id with its L2, L1 and default priority; unknown ids give null' => function () use ($freshSeeded, $liveCatalog, $l2Rows, $l3Rows, $priorityNames): void {
+        $freshSeeded();
+        $catalog = $liveCatalog();
+        foreach ($l3Rows as $id => [$l2, $name, $code]) {
+            $expected = [
+                'id' => $id, 'name' => $name, 'level2_typology_id' => $l2, 'level1_typology_id' => $l2Rows[$l2][0],
+                'default_priority' => ['code' => $code, 'name' => $priorityNames[$code]],
+            ];
+            assert_same($expected, $catalog->level3Typology($id), "L3 {$id}:");
+        }
+        assert_same(
+            ['id' => 1, 'name' => 'AC no enfría', 'level2_typology_id' => 1, 'level1_typology_id' => 1, 'default_priority' => ['code' => 'HIGH', 'name' => 'Alta']],
+            $catalog->level3Typology(1),
+            'L3 1 literal:'
+        );
+        foreach ([999, 23, 0, -1] as $unknown) {
+            assert_same(null, $catalog->level3Typology($unknown), "unknown {$unknown}:");
+        }
+    },
+
+    'level3Typology (api-create-work-order): the default priority follows the database row' => function () use ($freshSeeded, $liveCatalog): void {
+        [$pdo] = $freshSeeded();
+        $mediumId = (int) $pdo->query("SELECT id FROM priorities WHERE code = 'MEDIUM'")->fetchColumn();
+        $update = $pdo->prepare('UPDATE level3_typologies SET default_priority_id = ? WHERE id = 3');
+        $update->execute([$mediumId]);
+        assert_same(['code' => 'MEDIUM', 'name' => 'Media'], $liveCatalog()->level3Typology(3)['default_priority'] ?? null, 'L3 3 default after fixture change:');
     },
 
     'Scenarios 1-3 (routes): a valid token gets 200 with the contract bodies; extra body keys change nothing' => function () use ($freshSeeded, $insertToken, $realRouter, $call, $expectedL1, $expectedL2, $expectedL3): void {
