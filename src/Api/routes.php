@@ -22,6 +22,7 @@ use App\Auth\LoginHandler;
 use App\Auth\ProtectedEndpoint;
 use App\Catalog\LocationCatalog;
 use App\Catalog\TypologyCatalog;
+use App\Catalog\UserCatalog;
 use App\Config;
 
 return [
@@ -59,5 +60,10 @@ return [
             $id = BodyField::positiveId($request->body, 'level2_typology_id', 'Indica una tipología 2 válida.');
             return ['level3_typologies' => TypologyCatalog::fromConfig(Config::loadDefault())->level3Typologies($id)];
         }
+    ),
+
+    // POST api/get-users: every user as a possible assignee {id, first_name, last_names}, by id (docs/specs/api-get-users.md). Body ignored.
+    'get-users' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => ['users' => UserCatalog::fromConfig(Config::loadDefault())->assignableUsers()]
     ),
 ];

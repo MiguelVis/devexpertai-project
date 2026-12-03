@@ -208,12 +208,19 @@
     "depends_on": [
       "api-token-guard"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: the seeded technicians are returned with id, first name and last names only"
     ],
-    "evidence": [],
-    "notes": "Needed by the assignee select and by the list_assignable_users read tool, which reuses its query (ADR 0002); pulled into the MVP although the brief listed it as low priority."
+    "evidence": [
+      "2026-12-03 implementer: ./init.sh on hm_api_get_users -> Syntax check: 60 files, 0 errors; 182 tests, 0 failures; == Gate passed ==; no SKIP line.",
+      "php tests/run.php user_catalog -> 14 tests, 0 failures (6 connection-free, 8 live incl. HTTP over php -S -t public); php tests/run.php api -> 89 tests, 0 failures.",
+      "Negative checks (temporary, reverted, sha256 of routes.php and UserCatalog.php identical after): (a) get-users unwrapped -> token_guard Scenario 6 + user_catalog Scenario 4 and 3 more FAIL; (b) username in SELECT and item -> src/Catalog scan (location_catalog Scenario 5) + 6 user_catalog FAIL incl. Scenario 2; (c) SELECT * -> src/Catalog scan FAIL; (d) ids as (string) -> 5 FAIL incl. Scenario 1; (e) ORDER BY first_name, last_names -> 3 FAIL incl. Scenario 6; (f) caller filtered out in the handler -> 4 FAIL incl. Scenario 1 (routes).",
+      "Manual smoke on 127.0.0.1:8108 (scratch script, hm_api_get_users only, random in-memory seed passwords): login 200; get-users 200, 4 items, ids 1-4 integers, keys exactly id,first_name,last_names, no seeded username / $2y$ / token in raw, Sebastián unescaped, standard headers; no header 401 UNAUTHENTICATED; GET 405 Allow: POST. Schema re-applied after (users 0); port 8108 free.",
+      "Real technician passwords and the LLM key never read into output; only db.name read through PHP.",
+      "2026-12-03 independent validator: accept. Re-ran ./init.sh on hm_api_get_users (60 files, 0 syntax errors; 182 tests, 0 failures; no SKIP), user_catalog 14/0, api 89/0; in-memory scan mutations (username, SELECT *, password_hash) caught. Code-mutation checks (a)-(f) and the 8108 smoke not re-run (permissions); implementer evidence accepted, HTTP covered by Scenario 7. One low finding (Scenario 5 literal-count deviation, disclosed)."
+    ],
+    "notes": "Needed by the assignee select and by the list_assignable_users read tool, which reuses its query (ADR 0002); pulled into the MVP although the brief listed it as low priority. Implemented as App\\Catalog\\UserCatalog::assignableUsers() (SELECT id, first_name, last_names FROM users ORDER BY id), route get-users wrapped in ProtectedEndpoint."
   },
   {
     "id": "api-create-work-order",
