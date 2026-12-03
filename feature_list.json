@@ -141,11 +141,18 @@
     "depends_on": [
       "api-login"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests for missing, unknown, expired and valid tokens against a protected test endpoint"
     ],
-    "evidence": [],
+    "evidence": [
+      "Implementer 2026-12-03 on hm_api_token_guard (spec docs/specs/api-token-guard.md): src/Auth/{AuthenticatedUser,TokenGuard,ProtectedEndpoint}.php, Request user/withUser/requireUser + REDIRECT_HTTP_AUTHORIZATION fallback, .htaccess Authorization pass-through, routes.php registration rule (still only login), test-only docroot tests/fixtures/token-guard-docroot, http_request headers param.",
+      "php tests/run.php token_guard -> 13 tests, 0 failures, no SKIP; php tests/run.php api -> 44 tests, 0 failures; ./init.sh -> Syntax check: 50 files, 0 errors; 121 tests, 0 failures; == Gate passed == (baseline 107 + 13 token_guard + 1 Request test in router_test).",
+      "Negative checks (temporary, reverted; DB session TIMEDIFF(NOW(), UTC_TIMESTAMP()) = 01:00:00): NOW() instead of UTC_TIMESTAMP() -> 5 FAIL incl. Scenario 4 30-minute token 401; >= instead of > -> 2 FAIL incl. Scenario 3 'exactly now' (pinned session clock) 200; lookup by raw token -> 6 FAIL incl. stored hash accepted as token and Scenario 7 HTTP; ProtectedEndpoint without withUser -> 5 FAIL (500 from requireUser); unwrapped route in routes.php -> Scenario 6 FAIL (a wrapped extra route passes and loads no TokenGuard/Config).",
+      "Manual smoke php -S 127.0.0.1:8105 -t tests/fixtures/token-guard-docroot, schema + Seeder::run with in-memory fake passwords (users=4 tokens=0): login 200 (token redacted); guard-probe Bearer 200 {\"user\":{\"id\":1,\"first_name\":\"Juan\",\"last_names\":\"García Solo\"}}; no header 401 UNAUTHENTICATED; garbage token 401; GET 405 Allow: POST; after mysql UPDATE expires_at = UTC_TIMESTAMP() - INTERVAL 1 SECOND (1 row) -> 401. Baseline schema re-applied (users 0, tokens 0, statuses 5).",
+      "Not run: XAMPP Apache Authorization pass-through (no production protected endpoint; Alias serves the main checkout) -> post-merge check for api-location-catalog, recorded in docs/risks-and-open-questions.md.",
+      "Independent validator 2026-12-03: accept. init.sh 50 files 0 errors, 121 tests 0 failures on hm_api_token_guard; 11 in-memory mutations all caught by behavior tests; own HTTP smoke on 8106 (login 200; Bearer 200 with the token's user, body user_id ignored; no header/garbage/hash-as-token/body-only/expired identical 401; bad JSON 400; GET 405; public/ guard-probe 404; hash-only storage; DB baseline restored). Scope and secrets checks clean."
+    ],
     "notes": "No service account since ADR 0002: every token belongs to a technician."
   },
   {

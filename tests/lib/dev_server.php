@@ -55,9 +55,10 @@ function stop_dev_server(array $server): void
 }
 
 /**
+ * @param array<string, string> $headers extra request headers, name => value
  * @return array{status: int, headers: array<int, string>, body: string}
  */
-function http_request(string $method, string $url, ?string $body = null): array
+function http_request(string $method, string $url, ?string $body = null, array $headers = []): array
 {
     $options = [
         'method' => $method,
@@ -65,6 +66,9 @@ function http_request(string $method, string $url, ?string $body = null): array
         'timeout' => 5,
         'header' => "Connection: close\r\n",
     ];
+    foreach ($headers as $name => $value) {
+        $options['header'] .= "{$name}: {$value}\r\n";
+    }
     if ($body !== null) {
         $options['header'] .= "Content-Type: application/json\r\n";
         $options['content'] = $body;
