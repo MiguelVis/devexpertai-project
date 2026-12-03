@@ -107,4 +107,40 @@ final class TypologyCatalog
         }
         return $typologies;
     }
+
+    /**
+     * One level 3 typology by id with its parent ids (L2, and L1 via the L2) and its default
+     * priority (code is the internal value, name is display text only), or null when unknown.
+     *
+     * @return array{id: int, name: string, level2_typology_id: int, level1_typology_id: int, default_priority: array{code: string, name: string}}|null
+     */
+    public function level3Typology(int $id): ?array
+    {
+        $pdo = ($this->connect)();
+        $select = $pdo->prepare(
+            'SELECT t.id, t.name, t.level2_typology_id, l2.level1_typology_id,'
+            . ' p.code AS default_priority_code, p.name AS default_priority_name'
+            . ' FROM level3_typologies t'
+            . ' JOIN level2_typologies l2 ON l2.id = t.level2_typology_id'
+            . ' JOIN priorities p ON p.id = t.default_priority_id'
+            . ' WHERE t.id = ?'
+        );
+        $select->bindValue(1, $id, PDO::PARAM_INT);
+        $select->execute();
+        $row = $select->fetch(PDO::FETCH_ASSOC);
+        $select->closeCursor();
+        if (!is_array($row)) {
+            return null;
+        }
+        return [
+            'id' => (int) $row['id'],
+            'name' => (string) $row['name'],
+            'level2_typology_id' => (int) $row['level2_typology_id'],
+            'level1_typology_id' => (int) $row['level1_typology_id'],
+            'default_priority' => [
+                'code' => (string) $row['default_priority_code'],
+                'name' => (string) $row['default_priority_name'],
+            ],
+        ];
+    }
 }
