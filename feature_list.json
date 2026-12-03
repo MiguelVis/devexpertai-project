@@ -232,13 +232,20 @@
       "api-typology-catalog",
       "api-get-users"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: with assignee → Asignado; without → Pendiente; one history entry each",
       "Test: unknown location/typology/user ids are rejected",
       "Test: omitted priority falls back to the L3 default, provided priority is kept"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-03 implementer (spec docs/specs/api-create-work-order.md, DB hm_api_create_work_order): ./init.sh -> 62 files 0 syntax errors, 200 tests 0 failures, == Gate passed ==, no SKIP.",
+      "php tests/run.php create_work_order -> 15/0 (6 connection-free, 9 live incl. HTTP); typology_catalog -> 21/0 (3 new level3Typology tests); api -> 107/0.",
+      "Negative checks (temporary, restored, sha256 identical before/after): (a) route unwrapped -> 14 FAIL incl. token_guard Scenario 6 and create Scenario 8; (b) creator from body.creator_user_id -> Scenario 6 + source scan; (c) status always PENDING -> Scenarios 1, 6, 9; (d) priority always L3 default -> Scenarios 3, 6; (e) no exact PHP code check / strcasecmp+trim -> Scenario 4 (low, LOW ) + scan; (f) commit after the work-order insert -> Scenario 7; (g) created_at from CURRENT_TIMESTAMP -> Scenario 1 UTC age check (session is +1 h), Scenarios 2, 6 + scan; (h) description trimmed -> Scenario 5 live (padded) + scan; (i) length check removed -> Scenario 5 (65536 bytes); (j) hard-coded status_id 2/1 -> source scan.",
+      "Manual smoke on 127.0.0.1:8109 (scratch script, schema applied with the mysql client, Seeder::run with random in-memory passwords): login 200; create with assignee 200 ASSIGNED/HIGH; without 200 PENDING/LOW; priority \"low\" 422 priority; unknown L3 422 level3_typology_id; no token 401; GET 405 Allow: POST. mysql: orders 1 ASSIGNED/HIGH creator 1 assignee 2 age 0 s, 2 PENDING/LOW creator 1 assignee NULL age 0 s, non-ASCII description byte-identical; history 1 ASSIGNED / 2 PENDING, changed_by 1, changed_at = created_at. Schema re-applied afterwards (users 0, work_orders 0, history 0, statuses 5); port 8109 free; only pre-existing php.exe PIDs 9716, 31160.",
+      "Real technician passwords and the LLM key never read into output; only hm_api_create_work_order touched.",
+      "2026-12-03 independent validator: accept. Re-ran ./init.sh (62 files 0 syntax errors, 200 tests 0 failures, Gate passed, no SKIP) and php tests/run.php create_work_order (15/0, incl. Scenario 7 rollback and Scenario 9 HTTP). Code review confirms creator only from requireUser(), location/L3/assignee via src/Catalog (level3Typology read-only), status/priority resolved by code with exact === (no literal ids/names), one transaction with one UTC_TIMESTAMP() for both inserts, ProtectedEndpoint wrapping, 8 route keys, lazy loading. No changes to db/, src/Tools, src/Mcp, mcp/, Auth, Router, Location/UserCatalog, ADRs; no secrets; feature_list.json/PROGRESS.md diffs limited to this feature. Validator mutation re-runs and the 8109 smoke not re-run (tool permission); implementer negative checks and Scenario 9 accepted."
+    ],
     "notes": "L1/L2 are derived from L3 (docs/domain-model.md)."
   },
   {
