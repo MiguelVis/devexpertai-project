@@ -10,8 +10,8 @@
 // passwords (the real ones in config/config.php are never read); fixture users get random
 // usernames and hashes of random passwords. Secrets are only checked with !str_contains, never printed.
 // Expected values are literals built from docs/seed-data.md and the fixtures, not read back.
-// A malformed id is a 400 VALIDATION_ERROR on this route only (user decision 2026-12-04); every
-// other endpoint and BodyField::positiveId keep the 422.
+// A malformed id is the standard 422 VALIDATION_ERROR (400 is only the Router's INVALID_JSON for an
+// unreadable request; user decision 2026-12-04).
 
 declare(strict_types=1);
 
@@ -204,7 +204,7 @@ $tests = [
         );
     },
 
-    'Scenario 5 (real handler, fresh process): a malformed id is a 400 VALIDATION_ERROR before any config, connection or catalog is loaded' => function () use ($runPhp, $loadedProbe, $invalidIds, $bodyWithId, $idMessage): void {
+    'Scenario 5 (real handler, fresh process): a malformed id is a 422 VALIDATION_ERROR before any config, connection or catalog is loaded' => function () use ($runPhp, $loadedProbe, $invalidIds, $bodyWithId, $idMessage): void {
         $cases = [];
         foreach ($invalidIds as $label => $value) {
             $cases[] = [$label, $bodyWithId($value)];
@@ -226,16 +226,16 @@ $tests = [
         assert_true(is_array($result), 'subprocess returned a result:');
         $expected = [];
         foreach (array_keys($invalidIds) as $label) {
-            $expected[$label] = [400, 'VALIDATION_ERROR', 'Revisa los campos marcados.', ['id' => $idMessage]];
+            $expected[$label] = [422, 'VALIDATION_ERROR', 'Revisa los campos marcados.', ['id' => $idMessage]];
         }
         assert_same(
             ['results' => $expected, 'config_file' => false, 'config_class' => false, 'connection_class' => false, 'guard_class' => false, 'catalog_class' => false],
             $result,
-            'every malformed id is a 400 and nothing was loaded:'
+            'every malformed id is a 422 and nothing was loaded:'
         );
     },
 
-    'Scenario 5 (convention intact): BodyField::positiveId still throws the 422 for the same values' => function () use ($invalidIds, $bodyWithId, $idMessage): void {
+    'Scenario 5 (consistency): BodyField::positiveId throws the same 422 for the same values' => function () use ($invalidIds, $bodyWithId, $idMessage): void {
         foreach ($invalidIds as $label => $value) {
             $body = json_decode($bodyWithId($value), true, 512, JSON_THROW_ON_ERROR);
             $error = assert_throws(static fn () => BodyField::positiveId($body, 'id', $idMessage), ApiError::class, "{$label} rejected:");
@@ -545,7 +545,7 @@ $tests += [
         assert_same(0, count($f['log']), 'nothing logged:');
     },
 
-    'Scenario 5 (live): malformed ids through the real routes are 400 VALIDATION_ERROR; other endpoints keep the 422; no row count changes' => function () use ($freshSeeded, $insertToken, $insertOrder, $realRouter, $call, $invalidIds, $bodyWithId, $validation, $rowCounts, $assertStandardHeaders): void {
+    'Scenario 5 (live): malformed ids through the real routes are 422 VALIDATION_ERROR, as on other endpoints; no row count changes' => function () use ($freshSeeded, $insertToken, $insertOrder, $realRouter, $call, $invalidIds, $bodyWithId, $validation, $rowCounts, $assertStandardHeaders): void {
         [$pdo] = $freshSeeded();
         $insertOrder($pdo, 1, '2026-06-01 12:00:00', 1, 2, 'ASSIGNED', 'HIGH', 34, 1, 'existe');
         $token = $insertToken($pdo, 1, 3600);
@@ -553,15 +553,15 @@ $tests += [
         $f = $realRouter();
         foreach ($invalidIds as $label => $value) {
             $result = $call($f['router'], 'get-work-order', "Bearer {$token}", $bodyWithId($value));
-            assert_same(400, $result['status'], "{$label} status:");
+            assert_same(422, $result['status'], "{$label} status:");
             assert_same($validation, $result['body'], "{$label} body:");
             $assertStandardHeaders($result['headers'], $label);
         }
         $l2 = $call($f['router'], 'get-level-2-typologies', "Bearer {$token}", '{"level1_typology_id":"1"}');
-        assert_same(422, $l2['status'], 'get-level-2-typologies still 422:');
+        assert_same(422, $l2['status'], 'get-level-2-typologies also 422:');
         assert_same('VALIDATION_ERROR', $l2['body']['error']['code'] ?? null, 'get-level-2-typologies code:');
         $create = $call($f['router'], 'create-work-order', "Bearer {$token}", '{}');
-        assert_same(422, $create['status'], 'create-work-order still 422:');
+        assert_same(422, $create['status'], 'create-work-order also 422:');
         assert_same(0, count($f['log']), 'nothing logged:');
         assert_same($before, $rowCounts($pdo), 'row counts unchanged:');
     },
@@ -649,11 +649,11 @@ $tests += [
         $liveCatalog()->workOrder(999);
         assert_same(200, $call($f['router'], 'get-work-order', "Bearer {$token}", '{"id":1}')['status'], '200:');
         assert_same(404, $call($f['router'], 'get-work-order', "Bearer {$token}", '{"id":999}')['status'], '404:');
-        assert_same(400, $call($f['router'], 'get-work-order', "Bearer {$token}", '{"id":"1"}')['status'], '400:');
+        assert_same(422, $call($f['router'], 'get-work-order', "Bearer {$token}", '{"id":"1"}')['status'], '422:');
         assert_same($before, $rowCounts($pdo), 'row counts unchanged:');
     },
 
-    'Scenario 9: over php -S, login + get-work-order 200 / unknown 404 / bad id 400 / [1] INVALID_JSON / no token 401 / GET 405 (leaves the baseline schema)' => function () use ($freshSeeded, $schemaPath, $usernames, $unauthenticated, $notFound, $validation, $insertOrder, $insertHistory, $expectedItem, $expectedEntry, $seedUsers): void {
+    'Scenario 9: over php -S, login + get-work-order 200 / unknown 404 / bad id 422 / [1] INVALID_JSON / no token 401 / GET 405 (leaves the baseline schema)' => function () use ($freshSeeded, $schemaPath, $usernames, $unauthenticated, $notFound, $validation, $insertOrder, $insertHistory, $expectedItem, $expectedEntry, $seedUsers): void {
         [$pdo, $passwords] = $freshSeeded();
         $insertOrder($pdo, 1, '2026-07-01 08:00:00', 1, 4, 'ASSIGNED', 'HIGH', 34, 1, 'El aire de la 214 no enfría');
         $insertHistory($pdo, 1, 1, 'PENDING', '2026-07-01 08:00:00', 1);
@@ -695,7 +695,7 @@ $tests += [
 
                 $badId = http_request('POST', "{$base}/api/get-work-order", '{"id":"1"}', $auth);
                 $assertHeaders($badId, 'bad id');
-                assert_same(400, $badId['status'], 'bad id status:');
+                assert_same(422, $badId['status'], 'bad id status:');
                 assert_same($validation, json_decode($badId['body'], true), 'bad id body:');
 
                 $badJson = http_request('POST', "{$base}/api/get-work-order", '[1]', $auth);
