@@ -17,6 +17,7 @@
 
 declare(strict_types=1);
 
+use App\Api\ApiError;
 use App\Api\BodyField;
 use App\Api\Request;
 use App\Auth\LoginHandler;
@@ -79,5 +80,25 @@ return [
     // POST api/get-work-orders: every work order, newest first (docs/specs/api-get-work-orders.md). Body ignored.
     'get-work-orders' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => ['work_orders' => WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrders()]
+    ),
+
+    // POST api/get-work-order: {"id": <int >= 1>} -> that work order with its status history, oldest
+    // first (docs/specs/api-get-work-order.md). Unknown id: 404 WORK_ORDER_NOT_FOUND.
+    // A malformed id is a 400 VALIDATION_ERROR (not 422) before config is loaded: a deliberate,
+    // user-requested exception to the 422 convention, local to this route (user decision 2026-12-04).
+    'get-work-order' => ProtectedEndpoint::fromDefaultConfig(
+        static function (Request $request): array {
+            try {
+                $id = BodyField::positiveId($request->body, 'id', 'Indica un parte de trabajo válido.');
+            } catch (ApiError $e) {
+                // User decision: this route answers 400 (not 422) for a malformed id; same code, message, fields.
+                throw new ApiError(400, $e->errorCode, $e->getMessage(), $e->fields);
+            }
+            $workOrder = WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrder($id);
+            if ($workOrder === null) {
+                throw new ApiError(404, 'WORK_ORDER_NOT_FOUND', 'Parte de trabajo no encontrado.');
+            }
+            return ['work_order' => $workOrder];
+        }
     ),
 ];

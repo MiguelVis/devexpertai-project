@@ -279,11 +279,17 @@
     "depends_on": [
       "api-create-work-order"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: returns full detail and history for an existing id; 404 JSON for unknown id"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-04 implementer: ./init.sh -> Syntax check: 98 files, 0 errors; 298 tests, 0 failures; == Gate passed ==; no SKIP (DB hm_api_get_work_order).",
+      "php tests/run.php work_order_detail -> 17 tests, 0 failures; php tests/run.php work_order_list -> 15 tests, 0 failures; php tests/run.php api -> 142 tests, 0 failures.",
+      "Negative checks (temporary, restored sha256-identical: routes.php ae672ba0..., WorkOrderCatalog.php 029f97d1..., BodyField.php c85cecd2...): (a) route unwrapped -> token_guard Scenario 6 + detail Scenarios 8, 5 fresh process, 7, 7 live, 9; (b) history changed_at DESC -> source check, Scenarios 2, 3, 6, 9; (b2) id DESC tie-break -> source check, Scenario 2; (c) history by id only -> source check, Scenario 2; (d) history WHERE removed -> source check, Scenarios 1, 2, 6; (e) is_numeric/(int) accepted -> Scenario 5 fresh process + live, Scenarios 8 live, 9; (f) config loaded before validation -> Scenario 5 fresh process; (e2) remap removed (422) -> Scenario 5 fresh + live, 8 live, 9; (e3a) remap drops fields / (e3b) code INVALID_JSON -> Scenario 5 fresh + live, 9; (e4) BodyField::positiveId 400 -> detail Scenario 5 convention + live, typology_catalog 5 tests (incl. 422 fresh-process, probe, live, HTTP); (e5) try widened over the 404 -> Scenarios 4, 8 live, 9; (g) null -> 200 -> Scenarios 4, 8 live, 9; (h) 404 as NOT_FOUND -> Scenarios 4, 9; (i) changed_at via DateTime Europe/Madrid -> source check, Scenarios 1, 2, 3, 9; (j) u.username selected and returned -> location_catalog src/Catalog scan + detail Scenarios 1, 2, 6, 9; (k) id interpolated into SQL -> source check; (l) SELECT_FROM column changed -> work_order_list Scenarios 1, 4, 8.",
+      "Manual smoke php -S 127.0.0.1:8111 -t public (hm_api_get_work_order, Seeder::run with random in-memory passwords): login 200; create with assignee 2 -> 200 id 1; create without -> 200 id 2; get-work-order 1 -> 200, 12 contract keys, status ASSIGNED, assignee 2, 1 history entry (ASSIGNED, user 1, changed_at == created_at, Z); get-work-order 2 -> 200, PENDING, assignee null, 1 entry (PENDING, user 1); {\"id\":999} -> 404 WORK_ORDER_NOT_FOUND; {\"id\":\"1\"} -> 400 VALIDATION_ERROR fields id; [1] -> 400 INVALID_JSON; get-level-2-typologies {\"level1_typology_id\":\"1\"} -> 422; no token -> 401 UNAUTHENTICATED; GET -> 405 Allow: POST; Content-Type application/json; charset=utf-8 each time. Server stopped, port 8111 free, schema re-applied (users 0, work_orders 0, statuses 5).",
+      "2026-12-04 independent validator: accept. Re-ran ./init.sh (98 files, 0 errors; 298 tests, 0 failures; no SKIP; Gate passed; DB hm_api_get_work_order); work_order_detail 17/0, work_order_list 15/0, api 142/0. Independent smoke on 8111: detail 200 for an ASSIGNED order and a PENDING order with no assignee (12 keys, 1 history entry each, changed_at == created_at, detail minus history === list item, no secrets, unescaped Unicode); 999 / 4294967296 / PHP_INT_MAX -> 404 WORK_ORDER_NOT_FOUND; 10 malformed ids -> 400 VALIDATION_ERROR exact body; [1] / nonjson / [] -> 400 INVALID_JSON; 401 before the 400; GET 405 Allow: POST; get-level-2-typologies and create-work-order still 422; schema re-applied. Negative checks not re-run; covered by reading the tests."
+    ],
     "notes": "Put the query in a shared read-only class (explicit columns, no I/O) that the MCP tool get_work_order will reuse (ADR 0002 amendment 2026-12-03)."
   },
   {
