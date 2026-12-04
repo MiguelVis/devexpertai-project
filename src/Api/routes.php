@@ -10,7 +10,7 @@
 // $request->requireUser(), never from the body.
 // Handlers return an associative array (sent as a JSON object; lists go under a named key) and
 // signal expected failures by throwing App\Api\ApiError. They never echo, send headers or exit.
-// Catalog queries live in read-only classes under src/Catalog/ (ADR 0002), shared with the read tools.
+// Catalog and work-order read queries live in read-only classes under src/Catalog/ (ADR 0002), shared with the read tools.
 // Work-order writes live only in src/WorkOrder/, never in src/Catalog/, src/Tools/ or src/Mcp/.
 // Requiring this file must not load config or connect: handlers load config lazily when called.
 // Test-only endpoints live in tests/fixtures/, never here.
@@ -24,6 +24,7 @@ use App\Auth\ProtectedEndpoint;
 use App\Catalog\LocationCatalog;
 use App\Catalog\TypologyCatalog;
 use App\Catalog\UserCatalog;
+use App\Catalog\WorkOrderCatalog;
 use App\Config;
 use App\WorkOrder\CreateWorkOrderHandler;
 
@@ -73,5 +74,10 @@ return [
     // entry in one transaction (docs/specs/api-create-work-order.md). Shape 422s come before the handler connects.
     'create-work-order' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => CreateWorkOrderHandler::fromConfig(Config::loadDefault())($request)
+    ),
+
+    // POST api/get-work-orders: every work order, newest first (docs/specs/api-get-work-orders.md). Body ignored.
+    'get-work-orders' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => ['work_orders' => WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrders()]
     ),
 ];
