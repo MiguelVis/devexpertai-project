@@ -378,3 +378,25 @@
 - Independent validator: **ACCEPT**, zero live LLM calls. Re-ran `./init.sh` (87 files, 0 errors; 241 tests, 0 failures; Gate passed), `php tests/run.php llm` (41/0), `php tests/run.php config` (27/0). Negative checks verified by test inspection (not re-run).
 - Status: `accepted`. Open: Anthropic live check NOT RUN (no key); post-merge `auth` key needed in every existing local `config/config.php`.
 - Notes for `ai-agent-loop`: never `var_export`/`serialize` config or provider objects; treat `LlmResponse::rawContent` as read-only; integers above `PHP_INT_MAX` in echoed content would come back as floats.
+
+### ai-agent-loop (implementer, 2026-12-04)
+
+- Goal: the AI Prefill agent loop in-process (spec `docs/specs/ai-agent-loop.md`, ADR 0001 + ADR 0002 and its 2026-12-03 amendment). Worktree database `hm_ai_agent_loop` (created once); no dev server (port 8119 unused). Open questions used their defaults: caps as constructor arguments (6 requests, 12 tool calls), lenient parsing, tool infrastructure failures propagate unchanged.
+- Completed: `src/Prefill/` `PrefillAgent` (only `LlmProvider`; only `ToolRegistry::prefillTools()` offered and called through `call()`; other names get an `is_error` result; `LlmMessage::assistant($response)` echo; ordered `toolResults`; caps; `LlmException` → `PrefillException` `llm`), `PrefillPrompt` (Spanish `SYSTEM`, `userMessage()`), `PrefillAnswer` (fence strip, `{...}` fallback, per-field `null` + fixed note), `PrefillTrace`, `PrefillResult`, `PrefillException`. Tests `tests/prefill/prefill_agent_test.php` (17, incl. the live Scenario 1 on the tool fixture) and `tests/prefill/prefill_answer_test.php` (8). No endpoint, ID validation, log writes, subprocess or MCP client.
+- Verification run:
+  - `./init.sh` -> `Syntax check: 95 files, 0 errors`, `266 tests, 0 failures`, `== Gate passed ==`, no SKIP, zero live LLM calls.
+  - `php tests/run.php prefill` -> 26/0 (25 new + 1 matching tools test); regressions `llm` 42/0, `tools` 22/0, `mcp` 19/0.
+  - Thirteen negative checks (assistant turn rebuilt, first tool use only, id trimmed, id capped at 64, `tools()`, unknown name to `call()`, both caps off by one, fallback removed, `"37"` accepted, exception chained, LLM kind/status dropped, assignee rule removed) each failed tests; all restored sha256-identical.
+  - **Live DevExpert: 1 run, 2 requests, no retry** (seed reference data via `db/schema.sql` + `db/seed.sql`): request 1 asked for three parallel tool uses (`list_locations`, `list_assignable_users`, `list_typologies {level:3}`), request 2 `end_turn` with location 34 (`214`), L1/L2/L3 1/1/1 (`AC no enfría`), assignee 1, one note; 3750 ms; 4718 in / 212 out tokens. Schema re-applied afterwards.
+  - **Anthropic: NOT RUN** (no key).
+- Spec correction: the spec expected location 37 for `214`; in `db/seed.sql` `214` is id 34 (37 is `217`). Spec line updated.
+- Docs updated: `ARCHITECTURE.md` (layout `src/Prefill/`, new "AI Prefill Agent Loop" section, Verification bullet), `CONSTRAINTS.md` (new `src/Prefill/` rule), `docs/technical-discovery.md` (AI Prefill flow pointer and caps), `docs/risks-and-open-questions.md` (agent loop live check, parallel tool uses observed, latency note).
+- Open risks: one live sample only; the second request is large (~4.7k input tokens) because `list_typologies {level:3}` and `list_locations` return full lists; latency worst case with 6 requests may approach the 15 s target (Research Task 3). `PrefillAgent::fromDefaultConfig()` is not exercised by a test (it needs the local config and would build the real provider).
+- Final state: `hm_ai_agent_loop` at the baseline schema (locations 0, users 0, statuses 5). Keys and `config/config.php` never printed (read only through `App\Config`; only `db.name` printed). Scratch scripts removed. Nothing committed.
+- Status: `passing`, ready for independent validation. Next best step: validate `ai-agent-loop`; then `api-work-order-inference` (call `PrefillAgent::run()` with `Request::requireUser()`, validate ids, write `PrefillTrace::toArray()` to the AI Prefill log).
+
+### ai-agent-loop (validator acceptance, 2026-12-04)
+
+- Independent validator: **ACCEPT**, zero live LLM calls. Re-ran `./init.sh` (95 files, 0 errors; 266 tests, 0 failures; no SKIP; Gate passed), `php tests/run.php prefill` (26/0), regressions `llm` 42/0, `tools` 22/0, `mcp` 19/0, plus an independent stub-provider probe (unknown tool names never reach `call()`, opaque ids byte-identical, unchanged echo, both caps exact, `llm` errors unchained, parser rejections, blank description sends 0 requests).
+- Status: `accepted`. Open: Anthropic live check NOT RUN (no key); one DevExpert live sample only; latency near the 15 s target at the cap is unmeasured.
+- Notes for `api-work-order-inference`: `PrefillTrace::toArray()` encodes an empty tool input as `[]` (cast to object when logging if wanted); an array-wrapped answer object is accepted by the `{...}` fallback; `PrefillAgent::fromDefaultConfig()` is untested.
