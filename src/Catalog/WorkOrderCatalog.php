@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Catalog;
+
+use App\Db\Connection;
+use Closure;
+use PDO;
+use RuntimeException;
+
+/**
+ * Read-only work-order list (feature api-get-work-orders, ADR 0002 section 3 and its 2026-12-03
+ * amendment).
+ *
+ * The single place that lists work orders. Used by the endpoint get-work-orders and, later, by the
+ * list_work_orders read tool, which must reuse workOrders() and its item shape instead of writing
+ * its own query. Every work order is listed, newest first (created_at, then id, both descending),
+ * with status and priority as {code, name} from the lookup tables, the location with its type, the
+ * L1/L2/L3 typology (L1 and L2 derived through the L3 parents), the creator and the assignee (null
+ * when unassigned) as {id, first_name, last_names}, and the description verbatim. Only explicit
+ * columns are selected; never login or credential columns. created_at is stored in UTC and is
+ * returned as YYYY-MM-DDTHH:MM:SSZ with no time-zone conversion. SELECT only, no I/O, no logging,
+ * no static state.
+ *
+ * Extension point (not built yet): mcp-work-order-tools will add a readonly WorkOrderListCriteria
+ * (every argument optional; defaults mean no filter, no limit, offset 0), take it as an optional
+ * argument of workOrders() and add countWorkOrders() over the same joins and WHERE for the total.
+ * Filters become bound placeholders ANDed into the WHERE slot between SELECT_FROM and ORDER_BY,
+ * and the limit/offset follow ORDER_BY. The endpoint call workOrders() keeps working unchanged.
+ */
+final class WorkOrderCatalog
+{
+    /** Columns and joins of every work-order read; a WHERE clause may follow it. */
+    private const SELECT_FROM = 'SELECT w.id, w.created_at, w.description,'
+        . ' s.code AS status_code, s.name AS status_name,'
+        . ' p.code AS priority_code, p.name AS priority_name,'
+        . ' l.id AS location_id, l.name AS location_name,'
+        . ' lt.id AS location_type_id, lt.name AS location_type_name,'
+        . ' t1.id AS level1_id, t1.name AS level1_name,'
+        . ' t2.id AS level2_id, t2.name AS level2_name,'
+        . ' t3.id AS level3_id, t3.name AS level3_name,'
+        . ' c.id AS creator_id, c.first_name AS creator_first_name, c.last_names AS creator_last_names,'
+        . ' a.id AS assignee_id, a.first_name AS assignee_first_name, a.last_names AS assignee_last_names'
+        . ' FROM work_orders w'
+        . ' JOIN statuses s ON s.id = w.status_id'
+        . ' JOIN priorities p ON p.id = w.priority_id'
+        . ' JOIN locations l ON l.id = w.location_id'
+        . ' JOIN location_types lt ON lt.id = l.location_type_id'
+        . ' JOIN level3_typologies t3 ON t3.id = w.level3_typology_id'
+        . ' JOIN level2_typologies t2 ON t2.id = t3.level2_typology_id'
+        . ' JOIN level1_typologies t1 ON t1.id = t2.level1_typology_id'
+        . ' JOIN users c ON c.id = w.creator_user_id'
+        . ' LEFT JOIN users a ON a.id = w.assignee_user_id';
+
+    /** Newest first; the id breaks ties between orders saved in the same second. */
+    private const ORDER_BY = ' ORDER BY w.created_at DESC, w.id DESC';
+
+    /**
+     * @param Closure(): PDO $connect called once per method call
+     */
+    public function __construct(private readonly Closure $connect)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $config full config array (key db)
+     */
+    public static function fromConfig(array $config): self
+    {
+        $db = is_array($config['db'] ?? null) ? $config['db'] : [];
+        return new self(static fn (): PDO => Connection::fromConfig($db));
+    }
+
+    /**
+     * Every work order, newest first.
+     *
+     * @return list<array<string, mixed>> items in the shape documented in docs/specs/api-get-work-orders.md
+     */
+    public function workOrders(): array
+    {
+        $pdo = ($this->connect)();
+        $select = $pdo->query(self::SELECT_FROM . self::ORDER_BY);
+        $items = [];
+        foreach ($select->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $items[] = self::item($row);
+        }
+        return $items;
+    }
+
+    /**
+     * @param array<string, mixed> $row one row of SELECT_FROM
+     * @return array<string, mixed>
+     */
+    private static function item(array $row): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'created_at' => self::utcIso((string) $row['created_at']),
+            'status' => ['code' => (string) $row['status_code'], 'name' => (string) $row['status_name']],
+            'priority' => ['code' => (string) $row['priority_code'], 'name' => (string) $row['priority_name']],
+            'location' => [
+                'id' => (int) $row['location_id'],
+                'name' => (string) $row['location_name'],
+                'location_type' => ['id' => (int) $row['location_type_id'], 'name' => (string) $row['location_type_name']],
+            ],
+            'level1_typology' => ['id' => (int) $row['level1_id'], 'name' => (string) $row['level1_name']],
+            'level2_typology' => ['id' => (int) $row['level2_id'], 'name' => (string) $row['level2_name']],
+            'level3_typology' => ['id' => (int) $row['level3_id'], 'name' => (string) $row['level3_name']],
+            'creator' => [
+                'id' => (int) $row['creator_id'],
+                'first_name' => (string) $row['creator_first_name'],
+                'last_names' => (string) $row['creator_last_names'],
+            ],
+            'assignee' => $row['assignee_id'] === null ? null : [
+                'id' => (int) $row['assignee_id'],
+                'first_name' => (string) $row['assignee_first_name'],
+                'last_names' => (string) $row['assignee_last_names'],
+            ],
+            'description' => (string) $row['description'],
+        ];
+    }
+
+    /** The stored UTC DATETIME "YYYY-MM-DD HH:MM:SS" as "YYYY-MM-DDTHH:MM:SSZ", unconverted. */
+    private static function utcIso(string $value): string
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) !== 1) {
+            throw new RuntimeException('Unexpected work order created_at format');
+        }
+        return str_replace(' ', 'T', $value) . 'Z';
+    }
+}
