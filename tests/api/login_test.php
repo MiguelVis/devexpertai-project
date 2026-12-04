@@ -201,7 +201,7 @@ $tests = [
             @unlink($outPath);
         }
         assert_same(
-            ['keys' => ['login', 'get-location-types', 'get-locations', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-users', 'create-work-order', 'get-work-orders', 'get-work-order'], 'config_file' => false, 'config_class' => false, 'handler_class' => false, 'connection_class' => false],
+            ['keys' => ['login', 'get-location-types', 'get-locations', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-users', 'create-work-order', 'get-work-orders', 'get-work-order-inference', 'get-work-order'], 'config_file' => false, 'config_class' => false, 'handler_class' => false, 'connection_class' => false],
             json_decode($output, true),
             'subprocess result:'
         );

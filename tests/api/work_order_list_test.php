@@ -170,7 +170,7 @@ $tests = [
                 'protected' => [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
-                    'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true,
+                    'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
                     'get-work-order' => true,
                 ],
                 'config_file' => false,

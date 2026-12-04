@@ -43,8 +43,11 @@ final readonly class PrefillAnswer
      * (the caller turns that into PrefillException kind unusable_output).
      *
      * 1. Trim; strip one surrounding Markdown code fence (``` or ```json).
-     * 2. Decode as a JSON object; if that fails, retry once on the substring from the first
-     *    "{" to the last "}".
+     * 2. If the whole text is valid JSON, it must be an object (a list such as [{...}], a scalar
+     *    or null gives null). Only when it is not valid JSON, retry once on the substring from
+     *    the first "{" to the last "}", unless that object is wrapped in a list (the last
+     *    non-whitespace character before the first "{" is "[" or the first one after the last
+     *    "}" is "]"), which gives null.
      * 3. Per field: a missing key or an invalid value becomes null plus a fixed note; an explicit
      *    null stays null with no note; non-string notes are dropped; extra keys are ignored.
      *    The model's notes come first, then the fixed notes in key order.
@@ -132,9 +135,11 @@ final readonly class PrefillAnswer
             $text = trim($match[1]);
         }
 
-        $object = self::decode($text);
-        if ($object !== null) {
-            return $object;
+        // Valid JSON as a whole: only an object is an answer (a list such as [{...}], a scalar or
+        // null is not, and is never searched for an inner object).
+        $decoded = json_decode($text, false, self::DECODE_DEPTH);
+        if (json_last_error() === JSON_ERROR_NONE) {
+            return $decoded instanceof stdClass ? $decoded : null;
         }
 
         $start = strpos($text, '{');
@@ -142,12 +147,12 @@ final readonly class PrefillAnswer
         if ($start === false || $end === false || $end <= $start) {
             return null;
         }
-        return self::decode(substr($text, $start, $end - $start + 1));
-    }
-
-    private static function decode(string $json): ?stdClass
-    {
-        $decoded = json_decode($json, false, self::DECODE_DEPTH);
+        // An object wrapped in a list inside prose ("Respuesta: [{...}]", "[{...}] fin") is not
+        // an answer either.
+        if (str_ends_with(rtrim(substr($text, 0, $start)), '[') || str_starts_with(ltrim(substr($text, $end + 1)), ']')) {
+            return null;
+        }
+        $decoded = json_decode(substr($text, $start, $end - $start + 1), false, self::DECODE_DEPTH);
         return $decoded instanceof stdClass ? $decoded : null;
     }
 }
