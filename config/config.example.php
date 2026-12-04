@@ -15,17 +15,26 @@ return [
         'charset' => 'utf8mb4',
     ],
     'llm' => [
+        // Provider used by AI Prefill; switching provider is a config change only (ARCHITECTURE.md, LLM Providers).
         'default_provider' => 'anthropic',
         'providers' => [
+            // Each provider: base_url (https://), api_key, model, auth ('x-api-key' or 'bearer', required),
+            // max_tokens (1-32000, default 1024), timeout_seconds (1-300, default 60).
             'anthropic' => [
                 'base_url' => 'https://api.anthropic.com',
                 'api_key' => 'CHANGE_ME',
                 'model' => 'CHANGE_ME',
+                'auth' => 'x-api-key',
+                'max_tokens' => 1024,
+                'timeout_seconds' => 60,
             ],
             'devexpert' => [
                 'base_url' => 'https://inference.devexpert.io',
                 'api_key' => 'CHANGE_ME',
                 'model' => 'chat',
+                'auth' => 'bearer',
+                'max_tokens' => 1024,
+                'timeout_seconds' => 60,
             ],
         ],
     ],

@@ -11,7 +11,9 @@ return [
             'db.host', 'db.port', 'db.name', 'db.user', 'db.password', 'db.charset',
             'llm.default_provider',
             'llm.providers.anthropic.base_url', 'llm.providers.anthropic.api_key', 'llm.providers.anthropic.model',
+            'llm.providers.anthropic.auth', 'llm.providers.anthropic.max_tokens', 'llm.providers.anthropic.timeout_seconds',
             'llm.providers.devexpert.base_url', 'llm.providers.devexpert.api_key', 'llm.providers.devexpert.model',
+            'llm.providers.devexpert.auth', 'llm.providers.devexpert.max_tokens', 'llm.providers.devexpert.timeout_seconds',
             'auth.token_ttl_hours',
             'log.dir',
         ];
@@ -23,6 +25,12 @@ return [
             }
         }
         assert_same('anthropic', $config['llm']['default_provider']);
+        assert_same('x-api-key', $config['llm']['providers']['anthropic']['auth']);
+        assert_same('bearer', $config['llm']['providers']['devexpert']['auth']);
+        foreach (['anthropic', 'devexpert'] as $provider) {
+            assert_same(1024, $config['llm']['providers'][$provider]['max_tokens'], "{$provider} max_tokens:");
+            assert_same(60, $config['llm']['providers'][$provider]['timeout_seconds'], "{$provider} timeout_seconds:");
+        }
         assert_same(8, $config['auth']['token_ttl_hours']);
     },
     'example config holds placeholder secrets only' => function (): void {

@@ -422,12 +422,22 @@
     "depends_on": [
       "spike-llm-tool-calling"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test with a stubbed HTTP transport: request shape and headers match the Messages format; tool_use blocks are parsed",
       "Manual: one real call per configured provider succeeds"
     ],
-    "evidence": [],
+    "evidence": [
+      "Implementer 2026-12-04 (spec docs/specs/ai-messages-adapter.md, database hm_ai_messages_adapter, no dev server): src/Llm/ (LlmProvider, AnthropicMessagesProvider, LlmProviderFactory, LlmProviderConfig, LlmTransport, CurlTransport, LlmHttpResponse, LlmMessage, LlmToolDefinition, LlmToolResult, LlmToolUse, LlmResponse, LlmException); config.example.php gains auth / max_tokens / timeout_seconds per provider.",
+      "./init.sh -> Syntax check: 87 files, 0 errors; 241 tests, 0 failures; == Gate passed ==; zero live LLM calls (stub transport and local php -S fixture only).",
+      "php tests/run.php llm -> 41 tests, 0 failures (25 new in tests/llm/ + 16 spike tests); php tests/run.php config -> 27 tests, 0 failures (pinned key paths incl. the new auth/max_tokens/timeout_seconds, auth x-api-key / bearer).",
+      "Stub-transport tests cover Scenarios 1-6: exact URL, header list (x-api-key and bearer), body key order with system/tools omitted when empty, {} schemas; every block parsed on a spike-shaped fixture with a fake 133-char call_ id, input {} -> [], unknown block/fields ignored, two tool_use blocks in order; echo byte-equal incl. thinking + signature, \"input\":{} and nested {\"a\":{}}; tool_result blocks with is_error only for errors; 35-row config error table (kind config, key path only, value and key absent, transport calls 0); http/response/transport/request errors with fixed messages, no key in message, trace or (string) exception, no retry, transport not called for request errors. Scenario 7 against php -S -t tests/fixtures/llm-transport-docroot: headers and >1 KB UTF-8 body as sent, no Expect header, 500 passthrough, 302 not followed, timeout 1 s on sleep=4 -> transport cURL error 28 in < 3 s, closed port -> transport.",
+      "Negative checks (temporary, restored sha256-identical; each failed tests): associative rawContent (Scenarios 2, 3), thinking dropped from echo (Scenario 3), only first block parsed (3 tests), id trimmed/capped at 64 (3 tests), bearer/x-api-key swapped (4 tests), body in HTTP error message (Scenario 6 http), redaction removed (2 tests), CURLOPT_VERBOSE added (src/Llm scan), FOLLOWLOCATION true (scan + Scenario 7), max_tokens default 4096 (Scenarios 4, 5).",
+      "Live DevExpert (1 run, 2 requests, no retry; scratch script outside the repo, config read only through App\\Config): llm.providers.devexpert.auth was absent in config/config.php, set to bearer in memory only. Request 1: ok, 1456 ms, model chat, stop_reason tool_use, blocks [thinking, tool_use], list_locations, id length 133 (call_), input {}. Request 2 (echo incl. thinking + tool_result): ok, 1351 ms, end_turn, blocks [thinking, text], final text names ID 37 / 214 (Habitación). Echo accepted: yes.",
+      "Anthropic: NOT RUN (no key, user decision). LlmProviderFactory::fromConfig($config, 'anthropic') -> LlmException config 'Invalid LLM config: llm.providers.anthropic.api_key is the CHANGE_ME placeholder.'; 0 requests. The 'one real call per configured provider' verification is therefore met for DevExpert only.",
+      "No key or header value was printed, logged or saved; config/config.php not read with shell tools and not edited.",
+      "Independent validator 2026-12-04: ACCEPT (zero live LLM calls). Re-ran ./init.sh (87 files, 0 errors; 241 tests, 0 failures; Gate passed), php tests/run.php llm (41/0) and config (27/0). Reviewed against spec Scenarios 1-7: raw content decoded as objects and echoed unchanged (thinking + signature, {} incl. nested), every block iterated, opaque tool_use ids, unknown fields ignored, per-provider config with required auth, redacted exceptions, CurlTransport with no verbose/header capture/redirects, no agent loop. Negative checks verified by inspection (not re-run). Low notes for ai-agent-loop: never var_export/serialize config or provider objects; treat rawContent as read-only; integers above PHP_INT_MAX would echo as floats."
+    ],
     "notes": "Behind a provider interface so an OpenAI-compatible adapter can be added later. Never log keys."
   },
   {
