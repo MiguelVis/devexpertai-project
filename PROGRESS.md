@@ -435,6 +435,13 @@
 - Independent validator: **ACCEPT**, zero live LLM calls, DB `hm_api_work_order_inference` only. Re-ran `./init.sh` (102 files, 0 errors; 298 tests, 0 failures; no SKIP; Gate passed), `work_order_inference` 15/0, `prefill` 32/0, `api` 142/0; nine independent mutation probes all fail tests (one surviving mutant is equivalent code). Live DevExpert evidence inspected, not re-run.
 - Status: `accepted`. Open: `mod_php` `max_execution_time` risk on slow runs; single live sample for this endpoint; Anthropic NOT RUN (no key); strict top-down typology check may cost accuracy (measure in `ai-evaluation-set`).
 
+### Session 012 (Anthropic live check)
+
+- Date: 2026-12-04
+- User added the Anthropic key; model set to `claude-haiku-5-5` (user decision); main checkout `llm.default_provider` set to `devexpert` (user decision). Both in the git-ignored `config/config.php` only.
+- Anthropic live check (orchestrator, 2026-12-04, main checkout `poc-mvp` @ efd0857, database `hotel_maintenance`): `WorkOrderInferenceHandler` called in-process with `PrefillAgent::fromDefaultConfig('anthropic')` (model `claude-haiku-5-5`, `x-api-key` auth), one run, description `El aire de la 214 no enfría, asígnamelo`, creator user 1. Response: location 214 (id 34), Avería > Climatización > AC no enfría, priority HIGH (L3 default), assignee user 1 (Juan García Solo); 3 tool calls; 2,334 ms; 8,102 input / 240 output tokens; one AI Prefill log row (provider `anthropic`, no error, no prefill notes). This covers the adapter round-trip, tool calling and the `x-api-key` path; the spike script `spikes/llm-tool-calling/run.php --provider=anthropic` was not run (superseded by this end-to-end check). Evidence in the `spike-llm-tool-calling` entry of `feature_list.json`; `docs/risks-and-open-questions.md` moves the Anthropic round-trip from Risks to Resolved.
+- Next best step: publish the `api-get-work-order` repair (400 -> 422), then `mcp-work-order-tools`, `api-get-work-orders-summary`, `ui-login`, `api-logout`.
+
 ### api-get-work-order (implementer, 2026-12-04)
 
 - Goal: protected `POST api/get-work-order` with `{"id": <int>}` returns that work order (the 11 `get-work-orders` item keys, same shapes) plus `status_history` oldest first (`changed_at ASC, id ASC`), 404 `WORK_ORDER_NOT_FOUND` for unknown ids and, per the user's decision, **400** `VALIDATION_ERROR` (same body shape) for a malformed id on this route only (400 superseded 2026-12-04: now 422) (spec `docs/specs/api-get-work-order.md`). Worktree database `hm_api_get_work_order` only; manual smoke on port 8111.
