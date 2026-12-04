@@ -17,6 +17,7 @@
 
 declare(strict_types=1);
 
+use App\AiPrefill\WorkOrderInferenceHandler;
 use App\Api\BodyField;
 use App\Api\Request;
 use App\Auth\LoginHandler;
@@ -79,5 +80,11 @@ return [
     // POST api/get-work-orders: every work order, newest first (docs/specs/api-get-work-orders.md). Body ignored.
     'get-work-orders' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => ['work_orders' => WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrders()]
+    ),
+
+    // POST api/get-work-order-inference: AI Prefill for {"description"} -> validated {"prefill"} (creator = token user);
+    // one AI Prefill log row per run, prefill notes only in the log (docs/specs/api-work-order-inference.md).
+    'get-work-order-inference' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => WorkOrderInferenceHandler::fromConfig(Config::loadDefault())($request)
     ),
 ];
