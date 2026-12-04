@@ -134,7 +134,7 @@ $validBody = static function (array $overrides = []): array {
 $json = static fn (array $body): string => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
 
 $tests = [
-    'Scenario 8: routes are exactly the nine, all but login protected; requiring routes.php loads no config, DB, guard or handler' => function () use ($runPhp): void {
+    'Scenario 8: routes are exactly the ten, all but login protected; requiring routes.php loads no config, DB, guard or handler' => function () use ($runPhp): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -151,7 +151,7 @@ $tests = [
                 'protected' => [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
-                    'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true,
+                    'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,

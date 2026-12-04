@@ -485,12 +485,23 @@
       "ai-agent-loop",
       "api-create-work-order"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test with stubbed loop output containing a bad location id and an L3 not under its L2: both blanked, prefill notes in the log, none in the response",
       "Manual: real call with 'El aire de la 214 no enfría, asígnamelo' returns the expected fields and a log row"
     ],
-    "evidence": [],
+    "evidence": [
+      "Implementer 2026-12-04, spec docs/specs/api-work-order-inference.md (default decisions: 503 AI_PREFILL_UNAVAILABLE for kind llm, 502 AI_PREFILL_FAILED for caps/unusable output, strict top-down typology check). Worktree DB hm_api_work_order_inference only.",
+      "./init.sh -> Syntax check: 102 files, 0 errors; 298 tests, 0 failures; == Gate passed ==; no SKIP line; zero live LLM calls (scripted LlmProvider stubs / stub transport only; Scenario 10 never calls run()).",
+      "php tests/run.php work_order_inference -> 15/0; php tests/run.php prefill -> 32/0 (incl. Scenario 9 parser table and Scenario 10 fromDefaultConfig() subprocess test; count includes other tests whose names match); php tests/run.php api -> 142/0.",
+      "Feature verification 1: 'Scenario 2 (feature verification 1)' in tests/api/work_order_inference_test.php: location 999 and L3 12 (under L2 11) with L1 2 / L2 4 -> location, L3 and priority null, L1/L2 kept; the row's prefill_notes = ['Localización 999 no encontrada.', 'Tipología 3 12 descartada: no pertenece a la tipología 2 4.']; the raw response has no notes key, no note text and no 999.",
+      "Negative checks (temporary, each restored sha256-identical), each failed tests: notes added to the response (Scenarios 1-4); priority read from the model answer (Scenario 1); L3 accepted without its L2 check (Scenario 2); cascade removed, L2 kept under an unknown L1 (Scenario 3); log row skipped on unusable_output (Scenarios 5, 6); input stored as [] (Scenarios 1, 5); created_at left to the column default (source scan + Scenarios 1, 2, 4, 5 via the +05:00 session); creator from the body (source scan, Scenario 7); array-wrapped fallback restored (Scenario 9 and endpoint Scenario 5, after adding the list-with-object-in-the-middle case); prose list guard removed (Scenario 9); 502/503 swapped (Scenario 5).",
+      "Live DevExpert, exactly 1 run, no retry (in-process Router + real ProtectedEndpoint + WorkOrderInferenceHandler with PrefillAgent::fromDefaultConfig('devexpert'), since default_provider here is anthropic; seed data with random in-memory passwords; login jgarcia): 'El aire de la 214 no enfría, asígnamelo' -> 200 prefill location 34 '214' (Habitación), Avería/Climatización/AC no enfría (1/1/1), priority HIGH Alta, assignee 1 Juan García Solo (exactly as expected). One ai_prefill_log row: provider devexpert, model chat, tool calls list_locations, list_typologies {level:1}, list_assignable_users, list_typologies {level:2,parent_id:1}, list_typologies {level:3,parent_id:1}; error NULL; one model note; validated_result {34,1,1,1,1,HIGH}; latency_ms 5778 (wall 5838 ms); input_tokens 3698, output_tokens 322; created_at equal to UTC_TIMESTAMP() at read time. No Router log line.",
+      "Zero-cost check: real route over php -S 127.0.0.1:8120 -t public with the default anthropic config -> 500 INTERNAL_ERROR, 0 rows, no LLM request. Optional extra live runs: not made (quota).",
+      "Anthropic: NOT RUN (no key).",
+      "Final state: hm_api_work_order_inference at the baseline schema (users 0, locations 0, ai_prefill_log 0, auth_tokens 0, statuses 5, priorities 3). No key, password, hash or token printed, logged or saved; config/config.php not read with shell tools and not edited. Scratch scripts removed; no php.exe left by this session.",
+      "Independent validator 2026-12-04: ACCEPT (zero live LLM calls, DB hm_api_work_order_inference only). Re-ran ./init.sh (102 files, 0 errors; 298 tests, 0 failures; no SKIP; Gate passed), work_order_inference 15/0, prefill 32/0, api 142/0. Own mutation probes (restored sha256-identical): L3 parent check removed, L1-empty cascade removed, tool input not cast to object, no row on failure, notes in response, creator from body, 502/503 swapped, NOW() for created_at, length off by one: all fail tests; one surviving mutant (L2 parent vs raw L1) is equivalent code. Secret scan clean; scope limited to this entry, one PROGRESS section and the spec's files. Live evidence inspected, not re-run. Open: mod_php max_execution_time risk, single live sample, Anthropic not run."
+    ],
     "notes": "Zero invalid IDs reach the frontend (success criterion)."
   },
   {

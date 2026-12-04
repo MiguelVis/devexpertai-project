@@ -161,4 +161,35 @@ return [
             assert_same(null, PrefillAnswer::fromModelText($text), "[{$label}]");
         }
     },
+    'api-work-order-inference Scenario 9: an array-wrapped answer object is rejected (bare, fenced, inside prose); a bare object in prose still parses' => function (): void {
+        $rejected = [
+            'bare list' => '[' . PFANS_FULL . ']',
+            'padded list' => " \n[ " . PFANS_FULL . " ]\n",
+            'two objects' => '[' . PFANS_FULL . ',' . PFANS_FULL . ']',
+            'object in the middle of a list' => '["Respuesta", ' . PFANS_FULL . ', "fin"]',
+            'fenced object in the middle of a list' => "```json\n[1, " . PFANS_FULL . ", 2]\n```",
+            'fenced list' => "```json\n[" . PFANS_FULL . "]\n```",
+            'fenced plain list' => "```\n[" . PFANS_FULL . "]\n```",
+            'prose before' => 'Respuesta: [' . PFANS_FULL . ']',
+            'prose after' => '[' . PFANS_FULL . '] fin',
+            'prose both sides, spaced' => "Respuesta:\n[\n  " . PFANS_FULL . "\n]\nfin",
+            'prose before, unclosed list' => 'Respuesta: [ ' . PFANS_FULL,
+            'prose after, unopened list' => PFANS_FULL . ' ] fin',
+            'fenced list in prose' => "Resultado:\n```json\n[" . PFANS_FULL . "]\n```\nFin.",
+            'string' => json_encode(PFANS_FULL),
+        ];
+        foreach ($rejected as $label => $text) {
+            assert_same(null, PrefillAnswer::fromModelText($text), "[{$label}]");
+        }
+        $accepted = [
+            'prose around' => 'Aquí tienes: ' . PFANS_FULL . ' Fin.',
+            'brackets elsewhere in prose' => 'Opciones [a] y [b]: ' . PFANS_FULL . ' (ver [nota]).',
+            'list inside the object' => 'Respuesta: ' . PFANS_FULL . "\n",
+        ];
+        foreach ($accepted as $label => $text) {
+            $answer = PrefillAnswer::fromModelText($text);
+            assert_true($answer instanceof PrefillAnswer, "[{$label}] parsed:");
+            assert_same(pfans_full_expected(), $answer->toArray(), "[{$label}]");
+        }
+    },
 ];

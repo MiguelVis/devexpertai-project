@@ -51,6 +51,6 @@ Pendiente ─────────▶ Asignado ─────────▶
 ## Edge Cases
 
 - **Named user is ambiguous** (two users called Juan) or doesn't exist → assignee blank (prefill note in the AI Prefill log).
-- **The AI returns IDs** that don't exist, or an L3 that isn't under the returned L2/L1 → the backend discards them and shows a note.
+- **The AI returns IDs** that don't exist, or an L3 that isn't under the returned L2/L1 → the backend blanks them (prefill note in the AI Prefill log; the UI shows no notes). The hierarchy is checked top-down: a blanked L1 or L2 also blanks the levels below it, and priority follows the L3.
 - **Unassigning an En resolución order** → not allowed. The user must first move the order back to a valid status, or cancel it.
 - **Editing a closed order** → rejected by the API.

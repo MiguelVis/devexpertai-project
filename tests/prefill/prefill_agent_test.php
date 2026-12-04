@@ -542,6 +542,100 @@ $tests = [
         json_encode($trace->toArray(), PFAG_JSON_FLAGS);
     },
 
+    'api-work-order-inference Scenario 10: fromDefaultConfig() against a test-written config in a fresh process (no request sent, no connection)' => function (): void {
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pfag_cfg_' . bin2hex(random_bytes(8));
+        $key = 'test-key-' . bin2hex(random_bytes(12));
+        $provider = static fn (string $model, string $apiKey, string $auth): array => [
+            'base_url' => 'https://127.0.0.1:9', 'api_key' => $apiKey, 'model' => $model, 'auth' => $auth,
+        ];
+        $config = ['llm' => [
+            'default_provider' => 'devexpert',
+            'providers' => [
+                'anthropic' => $provider('fake-anthropic-model', $key, 'x-api-key'),
+                'devexpert' => $provider('fake-devexpert-model', $key, 'bearer'),
+                'placeholder' => $provider('fake-placeholder-model', 'CHANGE_ME', 'bearer'),
+            ],
+        ]];
+        $child = <<<'PHP'
+<?php
+declare(strict_types=1);
+define('APP_ROOT', $argv[1]);
+$src = $argv[2];
+spl_autoload_register(static function (string $class) use ($src): void {
+    if (strncmp($class, 'App\\', 4) === 0) {
+        $file = $src . '/' . str_replace('\\', '/', substr($class, 4)) . '.php';
+        if (is_file($file)) {
+            require_once $file;
+        }
+    }
+});
+$out = [];
+$describe = static function (App\Prefill\PrefillAgent $agent): array {
+    $provider = (new ReflectionProperty(App\Prefill\PrefillAgent::class, 'provider'))->getValue($agent);
+    return ['class' => get_class($provider), 'name' => $provider->name(), 'model' => $provider->model()];
+};
+$out['default'] = $describe(App\Prefill\PrefillAgent::fromDefaultConfig());
+$out['anthropic'] = $describe(App\Prefill\PrefillAgent::fromDefaultConfig('anthropic'));
+try {
+    App\Prefill\PrefillAgent::fromDefaultConfig('placeholder');
+    $out['placeholder'] = 'no exception';
+} catch (App\Llm\LlmException $e) {
+    $out['placeholder'] = 'LlmException ' . $e->kind;
+}
+unlink(APP_ROOT . '/config/config.php');
+try {
+    App\Prefill\PrefillAgent::fromDefaultConfig();
+    $out['missing'] = 'no exception';
+} catch (Throwable $e) {
+    $out['missing'] = get_class($e);
+}
+$out['connection_loaded'] = class_exists('App\Db\Connection', false);
+$out['bootstrap_loaded'] = in_array(strtolower(str_replace('\\', '/', $src . '/bootstrap.php')), array_map(static fn ($f) => strtolower(str_replace('\\', '/', $f)), get_included_files()), true);
+echo json_encode($out);
+PHP;
+        $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+        try {
+            assert_true(mkdir($dir . '/config', 0700, true), 'temp config dir:');
+            file_put_contents($dir . '/config/config.php', '<?php return ' . var_export($config, true) . ";\n");
+            file_put_contents($dir . '/child.php', $child);
+            $outPath = $dir . '/out.txt';
+            $process = proc_open([PHP_BINARY, $dir . '/child.php', $dir, APP_ROOT . '/src'], [0 => ['file', $null, 'r'], 1 => ['file', $outPath, 'w'], 2 => ['file', $outPath . '.err', 'w']], $pipes);
+            assert_true(is_resource($process), 'subprocess started:');
+            $deadline = microtime(true) + 10.0;
+            while (microtime(true) < $deadline && proc_get_status($process)['running']) {
+                usleep(20_000);
+            }
+            if (proc_get_status($process)['running']) {
+                proc_terminate($process);
+            }
+            proc_close($process);
+            $out = (string) file_get_contents($outPath);
+            $err = (string) file_get_contents($outPath . '.err');
+            assert_true(!str_contains($out, $key) && !str_contains($err, $key), 'the fake key is not in the output:');
+            assert_same([
+                'default' => ['class' => 'App\Llm\AnthropicMessagesProvider', 'name' => 'devexpert', 'model' => 'fake-devexpert-model'],
+                'anthropic' => ['class' => 'App\Llm\AnthropicMessagesProvider', 'name' => 'anthropic', 'model' => 'fake-anthropic-model'],
+                'placeholder' => 'LlmException config',
+                'missing' => 'RuntimeException',
+                'connection_loaded' => false,
+                'bootstrap_loaded' => false,
+            ], json_decode($out, true), 'subprocess result (stderr ' . strlen($err) . ' bytes):');
+        } finally {
+            foreach (['/config/config.php', '/child.php', '/out.txt', '/out.txt.err'] as $file) {
+                if (is_file($dir . $file)) {
+                    unlink($dir . $file);
+                }
+            }
+            if (is_dir($dir . '/config')) {
+                rmdir($dir . '/config');
+            }
+            if (is_dir($dir)) {
+                rmdir($dir);
+            }
+        }
+        assert_true(!is_dir($dir), 'temp dir removed:');
+    },
+
     'source scan: src/Prefill has no I/O, SQL, subprocess or MCP use; offers only prefillTools()' => function (): void {
         $files = glob(APP_ROOT . '/src/Prefill/*.php') ?: [];
         assert_same(6, count($files), 'src/Prefill files:');

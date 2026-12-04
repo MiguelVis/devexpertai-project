@@ -29,6 +29,7 @@ The PHP backend runs the agent loop; see [ADR 0001](adr/0001-php-backend-runs-ag
 4. It runs each tool call in-process with `ToolRegistry::call()` and sends the results back until the model returns its final answer, with a cap on iterations. No subprocess and no MCP client are involved.
    Steps 2-4 are implemented by `App\Prefill\PrefillAgent` (feature `ai-agent-loop`): only `ToolRegistry::prefillTools()` are offered, the fixed system prompt is `PrefillPrompt::SYSTEM`, caps are 6 requests and 12 tool calls (constructor arguments, not config), and every outcome (a `PrefillResult` or a `PrefillException` of kind `iteration_limit`, `tool_call_limit`, `unusable_output` or `llm`) carries a `PrefillTrace` for the AI Prefill log. Contract in `ARCHITECTURE.md`, "AI Prefill Agent Loop".
 5. The backend validates every returned ID against the database, blanks invalid or inconsistent fields, records a prefill note for each one in the AI Prefill log, and returns only the valid fields to the frontend (the UI shows no notes).
+   Step 5 is implemented by `App\AiPrefill` (feature `api-work-order-inference`): `WorkOrderInferenceHandler` (the endpoint), `PrefillValidator` (strict top-down L1 → L2 → L3 check, priority from the L3 default), `PrefillLog` (one `ai_prefill_log` row per run, failures included). Provider failures are 503 `AI_PREFILL_UNAVAILABLE`, cap and output failures 502 `AI_PREFILL_FAILED`. Contract in `ARCHITECTURE.md`, "Work order inference".
 
 ### LLM providers
 
