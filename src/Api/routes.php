@@ -18,6 +18,7 @@
 declare(strict_types=1);
 
 use App\AiPrefill\WorkOrderInferenceHandler;
+use App\Api\ApiError;
 use App\Api\BodyField;
 use App\Api\Request;
 use App\Auth\LoginHandler;
@@ -86,5 +87,18 @@ return [
     // one AI Prefill log row per run, prefill notes only in the log (docs/specs/api-work-order-inference.md).
     'get-work-order-inference' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => WorkOrderInferenceHandler::fromConfig(Config::loadDefault())($request)
+    ),
+    // POST api/get-work-order: {"id": <int >= 1>} -> that work order with its status history, oldest
+    // first (docs/specs/api-get-work-order.md). Malformed id: 422 VALIDATION_ERROR before config is
+    // loaded. Unknown id: 404 WORK_ORDER_NOT_FOUND.
+    'get-work-order' => ProtectedEndpoint::fromDefaultConfig(
+        static function (Request $request): array {
+            $id = BodyField::positiveId($request->body, 'id', 'Indica un parte de trabajo válido.');
+            $workOrder = WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrder($id);
+            if ($workOrder === null) {
+                throw new ApiError(404, 'WORK_ORDER_NOT_FOUND', 'Parte de trabajo no encontrado.');
+            }
+            return ['work_order' => $workOrder];
+        }
     ),
 ];

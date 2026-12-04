@@ -10,8 +10,9 @@ use PDO;
 use RuntimeException;
 
 /**
- * Read-only work-order list (feature api-get-work-orders, ADR 0002 section 3 and its 2026-12-03
- * amendment).
+ * Read-only work-order list and detail (features api-get-work-orders and api-get-work-order,
+ * ADR 0002 section 3 and its 2026-12-03 amendment). workOrder() reads one work order with its
+ * status history for the endpoint get-work-order and, later, the get_work_order read tool.
  *
  * The single place that lists work orders. Used by the endpoint get-work-orders and, later, by the
  * list_work_orders read tool, which must reuse workOrders() and its item shape instead of writing
@@ -56,6 +57,16 @@ final class WorkOrderCatalog
     /** Newest first; the id breaks ties between orders saved in the same second. */
     private const ORDER_BY = ' ORDER BY w.created_at DESC, w.id DESC';
 
+    /** Status history of one work order, oldest first; the id breaks same-second ties. */
+    private const STATUS_HISTORY = 'SELECT h.changed_at,'
+        . ' s.code AS status_code, s.name AS status_name,'
+        . ' u.id AS user_id, u.first_name AS user_first_name, u.last_names AS user_last_names'
+        . ' FROM work_order_status_history h'
+        . ' JOIN statuses s ON s.id = h.status_id'
+        . ' JOIN users u ON u.id = h.changed_by_user_id'
+        . ' WHERE h.work_order_id = ?'
+        . ' ORDER BY h.changed_at ASC, h.id ASC';
+
     /**
      * @param Closure(): PDO $connect called once per method call
      */
@@ -86,6 +97,55 @@ final class WorkOrderCatalog
             $items[] = self::item($row);
         }
         return $items;
+    }
+
+    /**
+     * One work order with its status history, or null when no work order has that id.
+     *
+     * The detail is the workOrders() item for that id (same keys, shapes and order) followed by
+     * status_history: a list of {changed_at, status {code, name}, user {id, first_name, last_names}},
+     * oldest first (changed_at, then id, both ascending), only rows of this work order, [] when it
+     * has none. changed_at is stored in UTC and returned like created_at. The get_work_order read
+     * tool must reuse this method and its shape instead of writing its own query.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function workOrder(int $id): ?array
+    {
+        $pdo = ($this->connect)();
+        $select = $pdo->prepare(self::SELECT_FROM . ' WHERE w.id = ?');
+        $select->bindValue(1, $id, PDO::PARAM_INT);
+        $select->execute();
+        $row = $select->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $history = $pdo->prepare(self::STATUS_HISTORY);
+        $history->bindValue(1, $id, PDO::PARAM_INT);
+        $history->execute();
+        $entries = [];
+        foreach ($history->fetchAll(PDO::FETCH_ASSOC) as $entry) {
+            $entries[] = self::historyEntry($entry);
+        }
+        return self::item($row) + ['status_history' => $entries];
+    }
+
+    /**
+     * @param array<string, mixed> $row one row of STATUS_HISTORY
+     * @return array<string, mixed>
+     */
+    private static function historyEntry(array $row): array
+    {
+        return [
+            'changed_at' => self::utcIso((string) $row['changed_at']),
+            'status' => ['code' => (string) $row['status_code'], 'name' => (string) $row['status_name']],
+            'user' => [
+                'id' => (int) $row['user_id'],
+                'first_name' => (string) $row['user_first_name'],
+                'last_names' => (string) $row['user_last_names'],
+            ],
+        ];
     }
 
     /**
@@ -125,7 +185,7 @@ final class WorkOrderCatalog
     private static function utcIso(string $value): string
     {
         if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) !== 1) {
-            throw new RuntimeException('Unexpected work order created_at format');
+            throw new RuntimeException('Unexpected work order datetime format');
         }
         return str_replace(' ', 'T', $value) . 'Z';
     }

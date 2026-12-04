@@ -171,6 +171,7 @@ $tests = [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
                     'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
+                    'get-work-order' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,
@@ -192,9 +193,10 @@ $tests = [
             assert_contains($needle, $code, "contains {$needle}:");
         }
         assert_same(1, preg_match_all('/->query\s*\(/', $code), 'exactly one query call:');
-        assert_same(1, preg_match_all('/\bORDER BY\b/', $code), 'one ORDER BY:');
-        assert_same(1, preg_match_all('/\bJOIN users\b/', $code) - preg_match_all('/\bLEFT JOIN users\b/', $code), 'one inner JOIN users (creator):');
-        assert_true(preg_match('/\b(prepare|exec)\s*\(/', $code) !== 1, 'no prepare/exec:');
+        assert_same(2, preg_match_all('/\bORDER BY\b/', $code), 'two ORDER BY (list, status history):');
+        assert_same(2, preg_match_all('/\bJOIN users\b/', $code) - preg_match_all('/\bLEFT JOIN users\b/', $code), 'two inner JOIN users (creator, history user):');
+        assert_true(preg_match('/\bexec\s*\(/', $code) !== 1, 'no exec:');
+        assert_same(2, preg_match_all('/\bprepare\s*\(/', $code), 'exactly two prepare calls (detail, status history):');
         $patterns = ['/\bNOW\s*\(/i', '/CONVERT_TZ/i', '/DateTime/', '/\bdate\s*\(/', '/\bstrtotime\s*\(/', '/date_default_timezone/', '/\bgmdate\s*\(/', '/time_zone/i'];
         foreach ($patterns as $pattern) {
             assert_true(preg_match($pattern, $code) !== 1, "no match for {$pattern}:");
