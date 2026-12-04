@@ -256,12 +256,20 @@
     "depends_on": [
       "api-create-work-order"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: created orders appear newest first with resolved display names"
     ],
-    "evidence": [],
-    "notes": "Pagination/filtering not required for the endpoint. Put the query in a shared read-only class (explicit columns, no I/O) that the MCP tool list_work_orders will reuse with optional filters (ADR 0002 amendment 2026-12-03)."
+    "evidence": [
+      "Implementer 2026-12-04 (DB hm_api_get_work_orders): ./init.sh -> 'Syntax check: 89 files, 0 errors', '256 tests, 0 failures', '== Gate passed ==', no SKIP line.",
+      "php tests/run.php work_order_list -> 15 tests, 0 failures (7 connection-free, 8 live incl. HTTP over php -S); php tests/run.php api -> 125 tests, 0 failures.",
+      "Scenario 1 test: three orders created through the real create-work-order route return as ids 3,2,1 with seed names (location + type, L1/L2/L3, ASSIGNED/PENDING, HIGH/LOW/MEDIUM, creator = token user, assignee or null) and created_at equal to the create responses.",
+      "Negative checks (temporary, restored, sha256 identical): (a) route unwrapped -> 9 FAIL incl. token_guard Scenario 6, the five 'routes are exactly the nine' tests, work_order_list Scenarios 6, 6 (live), 8; (b) ORDER BY created_at only -> source check, Scenarios 1, 2; (c) ORDER BY id only -> source check, Scenario 2; (d) inner JOIN users a -> source check, Scenarios 1, 2, 3, 4, 5, 8; (e) DateTime Europe/Madrid conversion -> source check, created_at format test, Scenarios 1, 2, 3, 4, 8; (f) c.username selected and returned -> location_catalog src/Catalog scan, Scenarios 1, 4, 5, 8; (g) SELECT w.* -> src/Catalog scan; (h) (string) ids -> Scenarios 1, 2, 4, 5, 8; (i) status name mapped from id in PHP -> source check.",
+      "Manual smoke on 127.0.0.1:8110 (schema via mysql client, Seeder::run with random in-memory passwords): login 200; get-work-orders 200 {\"work_orders\":[]}; two creates 200; get-work-orders 200, 2 items, ids 2,1, keys id..description in contract order, id 2 assignee null, created_at ending in Z, Habitación unescaped, no username/token/$2y$; no token 401 UNAUTHENTICATED; GET 405 Allow: POST. Schema re-applied afterwards (users 0, work_orders 0, statuses 5); port 8110 free; no php.exe left by this session.",
+      "Real technician passwords and the LLM key never read into output (config only through App\\Config / test_db_connect); only hm_api_get_work_orders touched.",
+      "2026-12-04 independent validator: accept. Re-ran ./init.sh (89 files 0 syntax errors, 256 tests 0 failures, Gate passed, no SKIP), php tests/run.php work_order_list (15/0) and api (125/0). Review confirms ProtectedEndpoint wrapping (9 route keys, lazy loading), query only in src/Catalog/WorkOrderCatalog.php (explicit columns, LEFT JOIN assignee, ORDER BY w.created_at DESC, w.id DESC, {code,name} from lookup JOINs, UTC passed through, no I/O), src/WorkOrder and create handler unchanged, random fixture users, no username/hash/token in output, DB back at empty schema. Negative checks not re-run (tool permission); coverage confirmed by reading the tests. Low finding (missing space in router_test.php:196) fixed by the orchestrator."
+    ],
+    "notes": "Pagination/filtering not required for the endpoint. Put the query in a shared read-only class (explicit columns, no I/O) that the MCP tool list_work_orders will reuse with optional filters (ADR 0002 amendment 2026-12-03). Implemented in src/Catalog/WorkOrderCatalog.php (SELECT_FROM + ORDER_BY private constants as the WHERE/LIMIT extension point; WorkOrderListCriteria left to mcp-work-order-tools)."
   },
   {
     "id": "api-get-work-order",
