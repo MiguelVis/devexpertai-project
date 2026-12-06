@@ -583,3 +583,9 @@
 - Low follow-ups (not blocking): swapped failure labels ("session cleared" / "session kept") in the new 401/403/500 test of `tests/fixtures/ui/auth_harness.js`; `tests/fixtures/ui/shell_harness.js` resets its storage spy after `shell.js` has loaded, so a disguised top-level storage access would not be counted (the static scan still catches the plain word).
 - Status: `accepted`. Manual browser checks 1-7 above remain PENDING for the user.
 - Manual browser checks at 360px and 1200px under `php -S` (user, 2026-12-06): all six passed (evidence in `feature_list.json`). Remaining: the same checks under XAMPP at `http://localhost/devexpertai/` after merge.
+
+### Session 014 (ui-app-shell under XAMPP)
+
+- Date: 2026-12-06
+- After PR #46: the user checked the shell at `http://localhost/devexpertai/` at 360px and 1200px (menu, links, top bar): passed. All `ui-app-shell` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
+- Published: `api-get-work-orders-summary` (PR #48). Next: `ui-dashboard` once #48 is merged.
