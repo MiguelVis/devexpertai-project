@@ -1,0 +1,97 @@
+<?php
+// Frontend JS checks (feature ui-login): `node --check` on every public/assets/js/*.js and the
+// vm harness tests/fixtures/ui/auth_harness.js (auth.js + login.js behaviour, no browser).
+// Node is optional test tooling: without node on PATH this file prints one SKIP line.
+
+declare(strict_types=1);
+
+/** Finds node by scanning the PATH directories (no shell). */
+function frontend_find_node(): ?string
+{
+    $names = PHP_OS_FAMILY === 'Windows' ? ['node.exe', 'node'] : ['node'];
+    foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $dir) {
+        $dir = trim($dir, " \t\"");
+        if ($dir === '') {
+            continue;
+        }
+        foreach ($names as $name) {
+            $candidate = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $name;
+            if (is_file($candidate) && (PHP_OS_FAMILY === 'Windows' || is_executable($candidate))) {
+                return $candidate;
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * Runs a command (array form, no shell) with stdout/stderr to temp files and a deadline.
+ *
+ * @param list<string> $command
+ * @return array{exit: int, stdout: string, stderr: string}
+ */
+function frontend_run(array $command, float $timeoutSeconds = 30.0): array
+{
+    $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+    $outPath = (string) tempnam(sys_get_temp_dir(), 'hmjs');
+    $errPath = (string) tempnam(sys_get_temp_dir(), 'hmjs');
+    try {
+        $process = proc_open(
+            $command,
+            [0 => ['file', $null, 'r'], 1 => ['file', $outPath, 'w'], 2 => ['file', $errPath, 'w']],
+            $pipes,
+            APP_ROOT,
+            getenv()
+        );
+        if (!is_resource($process)) {
+            throw new RuntimeException('Could not start ' . basename($command[0]));
+        }
+        $deadline = microtime(true) + $timeoutSeconds;
+        $status = proc_get_status($process);
+        while ($status['running'] && microtime(true) < $deadline) {
+            usleep(20_000);
+            $status = proc_get_status($process);
+        }
+        if ($status['running']) {
+            proc_terminate($process);
+            proc_close($process);
+            throw new TestFailure(basename($command[0]) . ' did not finish within ' . $timeoutSeconds . ' s');
+        }
+        proc_close($process);
+        return [
+            'exit' => (int) $status['exitcode'],
+            'stdout' => (string) file_get_contents($outPath),
+            'stderr' => (string) file_get_contents($errPath),
+        ];
+    } finally {
+        @unlink($outPath);
+        @unlink($errPath);
+    }
+}
+
+$node = frontend_find_node();
+if ($node === null) {
+    echo "SKIP tests/ui/frontend_js_test.php: node not found on PATH\n";
+    return [];
+}
+
+return [
+    'node --check accepts every public/assets/js/*.js file' => function () use ($node): void {
+        $files = glob(APP_ROOT . '/public/assets/js/*.js') ?: [];
+        assert_true(count($files) >= 3, 'Expected auth.js, login.js and home.js.');
+        foreach ($files as $file) {
+            $run = frontend_run([$node, '--check', $file]);
+            $detail = str_replace(["\r", "\n"], ' ', substr($run['stderr'], 0, 300));
+            assert_same(0, $run['exit'], 'node --check ' . basename($file) . ': ' . $detail);
+        }
+    },
+
+    'auth.js / login.js harness passes (guard, session, api.post, outcome table)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/auth_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'harness output: ' . $detail);
+        assert_true((int) $m[1] >= 100, 'harness ran only ' . $m[1] . ' assertions.');
+    },
+];
