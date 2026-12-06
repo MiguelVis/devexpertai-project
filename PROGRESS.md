@@ -609,3 +609,9 @@
 - Date: 2026-12-06
 - After PR #46: the user checked the shell at `http://localhost/devexpertai/` at 360px and 1200px (menu, links, top bar): passed. All `ui-app-shell` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
 - `api-get-work-orders-summary` merged (PR #48). Next: `ui-dashboard` (both dependencies accepted).
+
+### Session 015 (subagent models)
+
+- Date: 2026-12-06
+- User decision after a usage review (feature-flow subagents were 72% of usage, all on Opus 5.5 by inheritance): `planner` and `implementer` run on `model: sonnet` (set in `.claude/agents/planner.md` and `.claude/agents/implementer.md`); `validator` keeps inheriting the session model (Opus) as the independent quality gate. Applies to worktrees created from `poc-mvp` after this commit.
+- Next: `ui-dashboard`.

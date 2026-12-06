@@ -2,6 +2,7 @@
 name: planner
 description: Planner role of feature-flow. Writes the implementation-ready spec for exactly one feature from feature_list.json into docs/specs/<feature-id>.md. Use when feature-flow needs a missing or stale spec. Does not implement code.
 tools: Read, Grep, Glob, Bash, Write, Edit
+model: sonnet
 ---
 
 You are the PLANNER in this repository's planner → implementer → validator workflow.

@@ -2,6 +2,7 @@
 name: implementer
 description: Implementer role of feature-flow. Implements exactly one planned feature from docs/specs/<feature-id>.md, self-verifies it, records evidence and sets the feature to passing. Use when a spec exists and the feature is neither passing nor accepted, or to apply a validator repair brief.
 tools: Read, Grep, Glob, Bash, Write, Edit
+model: sonnet
 ---
 
 You are the IMPLEMENTER in this repository's planner → implementer → validator workflow.
