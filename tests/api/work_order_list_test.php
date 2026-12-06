@@ -154,7 +154,7 @@ $assertStandardHeaders = static function (array $headers, string $label): void {
 $json = static fn (array $body): string => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
 $tests = [
-    'Scenario 7: routes are exactly the ten, all but login protected; requiring routes.php loads no config, DB, guard or WorkOrderCatalog' => function () use ($runPhp): void {
+    'Scenario 7: routes are exactly the twelve, all but login protected; requiring routes.php loads no config, DB, guard or WorkOrderCatalog' => function () use ($runPhp): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -171,7 +171,7 @@ $tests = [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
                     'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
-                    'get-work-order' => true,
+                    'get-work-order' => true, 'get-work-orders-summary' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,
@@ -192,8 +192,8 @@ $tests = [
             'p.code AS priority_code, p.name AS priority_name'] as $needle) {
             assert_contains($needle, $code, "contains {$needle}:");
         }
-        assert_same(1, preg_match_all('/->query\s*\(/', $code), 'exactly one query call:');
-        assert_same(2, preg_match_all('/\bORDER BY\b/', $code), 'two ORDER BY (list, status history):');
+        assert_same(3, preg_match_all('/->query\s*\(/', $code), 'exactly three query calls (list, summary status and priority counts):');
+        assert_same(4, preg_match_all('/\bORDER BY\b/', $code), 'four ORDER BY (list, status history, summary status and priority counts):');
         assert_same(2, preg_match_all('/\bJOIN users\b/', $code) - preg_match_all('/\bLEFT JOIN users\b/', $code), 'two inner JOIN users (creator, history user):');
         assert_true(preg_match('/\bexec\s*\(/', $code) !== 1, 'no exec:');
         assert_same(4, preg_match_all('/\bprepare\s*\(/', $code), 'exactly four prepare calls (detail, status history, page count, page select):');

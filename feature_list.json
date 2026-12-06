@@ -302,12 +302,19 @@
     "depends_on": [
       "api-create-work-order"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: after creating orders in known statuses/priorities, counts match; statuses and priorities with no orders return 0",
       "Test: closed orders are excluded from the priority counts"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-06 implementer: WorkOrderCatalog::summary() (constants STATUS_COUNTS, OPEN_PRIORITY_COUNTS, two constant $pdo->query() calls, LEFT JOIN from the lookups, openness only via s.is_closed = 0, ORDER BY s.sort_order ASC / p.sort_order DESC, int counts) and the protected route get-work-orders-summary. Existing WorkOrderCatalog members untouched (git diff: additions only).",
+      "./init.sh exit 0: Syntax check 111 files, 0 errors; 356 tests, 0 failures; == Gate passed ==; no SKIP (DB hm_api_get_work_orders_summary). Baseline was 342 tests.",
+      "Focused: php tests/run.php work_order_summary 14/0, work_order_list 15/0, work_order_detail 17/0, work_order_tools 10/0, api 175/0.",
+      "Negative checks (temporary, files restored sha256-identical: WorkOrderCatalog.php c0f153f1ed6268de..., routes.php 89cb53cb23106f75...): (a) route unwrapped -> 4 failures; (b) INNER JOIN instead of LEFT -> 6; (c) is_closed filter removed -> 4; (d) filter replaced by s.code NOT IN ('SOLVED','CANCELLED') -> 1 (source check; behaviour-equivalent); (e) priority ORDER BY ASC -> 6; (f) count left as string -> 5.",
+      "Manual smoke over php -S 127.0.0.1:8112 -t public against hm_api_get_work_orders_summary (schema + Seeder::run with random in-memory passwords): login 200; summary 200 all zeros (exact contract body); two create-work-order 200 (ASSIGNED/HIGH, PENDING/LOW); summary 200 PENDING 1, ASSIGNED 1, others 0, open HIGH 1, MEDIUM 0, LOW 1; body {\"status\":\"SOLVED\",\"open_only\":true} same 200; [1] without token 400 INVALID_JSON; no token 401 UNAUTHENTICATED; GET 405 Allow: POST. Schema re-applied afterwards (work_orders 0, users 0). No LLM call.",
+      "2026-12-06 independent validator: accept. ./init.sh exit 0 (111 files 0 errors; 356 tests 0 failures; no SKIP; DB hm_api_get_work_orders_summary). Focused: work_order_summary 14/0, work_order_list 15/0, work_order_detail 17/0, work_order_tools 10/0, api 175/0. Independent sabotage checks (restored sha256-identical): INNER JOIN 5 failures, is_closed removed 4, inverted 5, status ORDER DESC 6, route unprotected 4, extra key 4, count (string) 5. Live probe: flipping statuses.is_closed changes open_by_priority (no hard-coded codes); names read from the DB. HTTP smoke on 127.0.0.1:8112: all-zero body exact, counts after two creates correct, [1]/null/{bad 400 before 401, 401, 405 Allow: POST, near-miss 404; schema re-applied. Low notes: stale router_test title; the (int) cast is defensive on mysqlnd."
+    ],
     "notes": "Feeds the dashboard home screen (MVP)."
   },
   {
