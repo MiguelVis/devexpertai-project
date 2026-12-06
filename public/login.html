@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iniciar sesión · MaintOps AI</title>
+  <link rel="icon" type="image/png" href="assets/img/brand/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/brand/favicon.png">
+  <link rel="stylesheet" href="assets/vendor/w3css/w3.css">
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/icons.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/login.js" defer></script>
+</head>
+<body>
+  <main class="hm-login">
+    <div class="w3-card w3-round hm-login-card">
+      <header class="hm-login-header">
+        <img src="assets/img/brand/logo-white.png" width="183" height="96" alt="Demo Hotel">
+        <h1 class="hm-login-title">MaintOps AI</h1>
+        <p class="hm-login-subtitle">Portal de Operaciones y Mantenimiento Hotelero</p>
+      </header>
+
+      <form id="login-form" class="hm-login-form" method="post" novalidate>
+        <noscript>
+          <div class="w3-panel hm-panel hm-panel-danger">Activa JavaScript para usar la aplicación.</div>
+        </noscript>
+
+        <div id="login-info" class="w3-panel hm-panel hm-panel-info" role="status" hidden>
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span id="login-info-text"></span>
+        </div>
+
+        <div id="login-error" class="w3-panel hm-panel hm-panel-danger" role="alert" hidden>
+          <span class="material-symbols-outlined" aria-hidden="true">error</span>
+          <span id="login-error-text"></span>
+        </div>
+
+        <div class="hm-field">
+          <label class="hm-label" for="username">Usuario</label>
+          <input id="username" name="username" type="text" class="w3-input w3-border w3-round hm-input"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <span id="username-error" class="hm-field-error" hidden></span>
+        </div>
+
+        <div class="hm-field">
+          <label class="hm-label" for="password">Contraseña</label>
+          <div class="hm-password">
+            <input id="password" name="password" type="password" class="w3-input w3-border w3-round hm-input"
+                   autocomplete="current-password" required>
+            <button id="toggle-password" type="button" class="hm-icon-button"
+                    aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="password">
+              <span id="toggle-password-icon" class="material-symbols-outlined" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+          <span id="password-error" class="hm-field-error" hidden></span>
+        </div>
+
+        <button id="login-submit" type="submit" class="w3-button w3-round hm-button-primary hm-button-block">
+          <span class="material-symbols-outlined" aria-hidden="true">login</span>
+          <span id="login-submit-text">Iniciar sesión</span>
+        </button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

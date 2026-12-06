@@ -33,7 +33,7 @@ Before writing code:
 ## Working Rules
 
 - Work on one feature at a time; at most one feature is `in_progress`.
-- No dependencies beyond W3.CSS and two fonts, Material Symbols (icons) and Source Sans 3 (text), all vendored and served locally: no Composer packages, npm packages, frameworks, JS libraries or CDN assets. Ask before making any other exception.
+- No dependencies beyond W3.CSS and two fonts, Material Symbols (icons) and Source Sans 3 (text), all vendored and served locally: no Composer packages, npm packages, frameworks, JS libraries or CDN assets. Ask before making any other exception. Approved exception (user decision 2026-12-06): Node.js as optional test tooling only (`node --check` and the `tests/fixtures/ui/` harness, built-ins only, no npm packages); the app never needs, loads or serves it, and its tests SKIP when `node` is not on PATH.
 - All API endpoints are POST and return JSON. Every endpoint except `/login` requires a valid token.
 - Never trust IDs returned by the LLM; the backend validates them against the database.
 - The read tools and the MCP server are read-only: no create, modify or delete tool (ADR 0002).
