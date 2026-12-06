@@ -181,17 +181,184 @@ h1, h2, h3, h4, h5, h6 {
   color: #00796B;
 }
 
-/* ---------- Placeholder home ---------- */
+/* ---------- App shell (DESIGN.md Layout; feature ui-app-shell) ----------
+   W3.CSS does the breakpoint work: below 993px .w3-sidebar.w3-collapse is hidden and .w3-main has
+   no margin; from 993px the sidebar is always shown and .w3-hide-large hides the toggle, the close
+   button and the overlay. shell.js only adds / removes .hm-open on mobile. */
 
-.hm-home {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 24px 16px;
+.hm-sidebar {
+  width: 256px;
+  z-index: 3;
+  background-color: #ffffff;
+  border-right: 1px solid #cfd8dc;
 }
 
-.hm-home h1 {
+/* Same specificity as W3's ".w3-sidebar.w3-collapse { display: none }" and loaded later, so it wins. */
+.hm-sidebar.hm-open,
+.w3-overlay.hm-open {
+  display: block;
+}
+
+.hm-main {
+  margin-left: 256px;
+}
+
+/* "MaintOps AI" / "Demo Hotel" on teal are the logotype (WCAG 1.4.3 exempts brand text). */
+.hm-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 12px 8px 12px 16px;
+  background-color: #009688;
+  color: #ffffff;
+}
+
+.hm-sidebar-brand img,
+.hm-topbar-brand img {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.hm-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.hm-brand-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.hm-brand-hotel {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant: small-caps;
+  color: #ffffff;
+}
+
+.hm-sidebar-brand .hm-icon-button {
+  position: static;
+  margin-left: auto;
+  color: #ffffff;
+}
+
+.hm-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid #cfd8dc;
+  font-weight: 600;
+  color: #282A35;
+}
+
+.hm-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #00796B;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* ".hm-sidebar .hm-nav-item" outranks W3's ".w3-bar-block .w3-bar-item" by load order. */
+.hm-sidebar .hm-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 16px 8px 12px;
+  color: #282A35;
+  border-left: 4px solid transparent;
+}
+
+/* W3's .w3-button:hover uses !important, so the hover colours need it too. */
+.hm-sidebar .hm-nav-item:hover {
+  color: #00796B !important;
+  background-color: #E0F2F1 !important;
+}
+
+.hm-sidebar .hm-nav-item[aria-current="page"] {
+  border-left-color: #00796B;
+  background-color: #E0F2F1;
+  color: #00796B;
+  font-weight: 600;
+}
+
+.hm-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 12px 0 4px;
+  background-color: #009688;
+  color: #ffffff;
+}
+
+.hm-topbar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.hm-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hm-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.hm-sidebar .hm-nav-item:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: -3px;
+}
+
+/* On the teal bar and brand header a #00796B outline would be nearly invisible (1.4:1). */
+.hm-topbar-button:focus-visible,
+.hm-sidebar-brand .hm-icon-button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.hm-content {
+  padding: 16px;
+}
+
+.hm-content h1 {
   font-size: 22px;
   font-weight: 700;
+}
+
+@media (min-width: 993px) {
+  .hm-topbar {
+    background-color: #282A35;
+    padding: 0 16px;
+  }
 }
 
 .hm-muted {

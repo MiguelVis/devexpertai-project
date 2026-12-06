@@ -161,15 +161,17 @@ return [
         assert_true($guarded >= 1, 'No guarded page found.');
     },
 
-    '(f) JS source rules: no console/innerHTML/document.write/token in URLs; storage only in auth.js' => function (): void {
+    '(f) JS source rules: no console/innerHTML/document.write/cookie/token in URLs; storage only in auth.js' => function (): void {
         $files = glob(APP_ROOT . '/public/assets/js/*.js') ?: [];
-        assert_true(count($files) >= 3, 'Expected auth.js, login.js and home.js.');
+        assert_true(count($files) >= 3, 'Expected auth.js, login.js and shell.js.');
         foreach ($files as $file) {
             $name = basename($file);
             $js = (string) file_get_contents($file);
             foreach (['console.', 'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'token=', 'eval('] as $needle) {
                 assert_true(!str_contains($js, $needle), "{$name} contains '{$needle}'.");
             }
+            // ui-app-shell: the token never goes into a cookie, so frontend JS never names one.
+            assert_true(stripos($js, 'cookie') === false, "{$name} mentions 'cookie'.");
             if ($name !== 'auth.js') {
                 assert_true(!str_contains($js, 'localStorage') && !str_contains($js, 'sessionStorage'), "{$name} touches storage.");
             }

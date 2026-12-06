@@ -21,12 +21,12 @@ function frontend_served_refs(string $html): array
 }
 
 return [
-    'php -S serves /, index.html, login.html and every referenced asset' => function (): void {
+    'php -S serves /, index.html, work-orders.html, login.html and every referenced asset' => function (): void {
         $server = start_dev_server(APP_ROOT . '/public');
         try {
             $base = $server['base_url'];
             $assets = [];
-            foreach (['/', '/index.html', '/login.html'] as $page) {
+            foreach (['/', '/index.html', '/work-orders.html', '/login.html'] as $page) {
                 $res = http_request('GET', $base . $page);
                 assert_same(200, $res['status'], "GET {$page}:");
                 $type = (string) http_header($res['headers'], 'Content-Type');
@@ -35,7 +35,9 @@ return [
                     $assets[$ref] = true;
                 }
             }
-            assert_true(isset($assets['assets/js/auth.js'], $assets['assets/js/login.js'], $assets['assets/js/home.js'], $assets['assets/css/app.css']), 'Expected app assets not referenced.');
+            assert_true(isset($assets['assets/js/auth.js'], $assets['assets/js/login.js'], $assets['assets/js/shell.js'], $assets['assets/css/app.css'], $assets['assets/img/brand/logo-mark.png'], $assets['work-orders.html']), 'Expected app assets not referenced.');
+            assert_true(!isset($assets['assets/js/home.js']), 'home.js is still referenced.');
+            assert_same(404, http_request('GET', $base . '/assets/js/home.js')['status'], 'GET assets/js/home.js:');
             foreach (array_keys($assets) as $ref) {
                 $res = http_request('GET', $base . '/' . $ref);
                 assert_same(200, $res['status'], "GET {$ref}:");

@@ -1,6 +1,7 @@
 <?php
-// Frontend JS checks (feature ui-login): `node --check` on every public/assets/js/*.js and the
-// vm harness tests/fixtures/ui/auth_harness.js (auth.js + login.js behaviour, no browser).
+// Frontend JS checks (features ui-login, ui-app-shell): `node --check` on every
+// public/assets/js/*.js and the vm harnesses tests/fixtures/ui/auth_harness.js (auth.js + login.js)
+// and tests/fixtures/ui/shell_harness.js (shell.js on the real pages), no browser.
 // Node is optional test tooling: without node on PATH this file prints one SKIP line.
 
 declare(strict_types=1);
@@ -78,7 +79,7 @@ if ($node === null) {
 return [
     'node --check accepts every public/assets/js/*.js file' => function () use ($node): void {
         $files = glob(APP_ROOT . '/public/assets/js/*.js') ?: [];
-        assert_true(count($files) >= 3, 'Expected auth.js, login.js and home.js.');
+        assert_true(count($files) >= 3, 'Expected auth.js, login.js and shell.js.');
         foreach ($files as $file) {
             $run = frontend_run([$node, '--check', $file]);
             $detail = str_replace(["\r", "\n"], ' ', substr($run['stderr'], 0, 300));
@@ -93,5 +94,14 @@ return [
         assert_same(0, $run['exit'], 'harness: ' . $detail);
         assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'harness output: ' . $detail);
         assert_true((int) $m[1] >= 100, 'harness ran only ' . $m[1] . ' assertions.');
+    },
+
+    'shell.js harness passes (initials, user text, aria-current, menu open/close, no storage/cookie)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/shell_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'shell harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'shell harness output: ' . $detail);
+        assert_true((int) $m[1] >= 30, 'shell harness ran only ' . $m[1] . ' assertions.');
     },
 ];
