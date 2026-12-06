@@ -516,3 +516,4 @@
 - Low note: one over-long reworded docblock line in `src/Tools/ToolRegistry.php` (formatting only).
 - PENDING for the orchestrator: manual "Claude Code lists and runs `list_location_types`" (needs the `claude` CLI).
 - Status: `accepted`.
+- Manual Claude Code check after the repair (orchestrator, 2026-12-06): done. Six tools listed; 'rooms with an open wifi work order' answered in 3 calls with `list_location_types` + `list_typologies` + `list_work_orders{location_type_id, level3_typology_id, open_only}` (rooms 101 and 305); 0 denials. Evidence in `feature_list.json`.
