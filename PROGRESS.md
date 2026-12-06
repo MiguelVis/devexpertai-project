@@ -504,3 +504,4 @@
 - Status: accepted.
 - User decisions after acceptance (2026-12-06): Node.js kept as optional test tooling only, for syntax and test purposes, never in the resulting app (recorded in `AGENTS.md` and `CONSTRAINTS.md`); the token stays in `localStorage` (a tab close does not end the session; switching to `sessionStorage` is a one-line change if phones are shared).
 - Manual browser checks 1-8 at 360px under `php -S` (user, 2026-12-06): all passed (evidence in `feature_list.json`). Remaining: the same login checks under XAMPP at `http://localhost/devexpertai/` after merge. Open question from the user: should the login labels show the required-field asterisk?
+- User decision (2026-12-06): the login labels stay without the required-field asterisk, as in Stitch 01-login; the red asterisk rule in DESIGN.md applies to the work order form.
