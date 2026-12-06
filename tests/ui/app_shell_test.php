@@ -209,8 +209,9 @@ return [
         assert_true($topName->parentNode->isSameNode($topUser), 'The top bar name must sit in .hm-topbar-user.');
         shell_assert_classes($topName, ['w3-hide-small', 'w3-hide-medium'], 'top bar name');
 
-        $icons = $xpath->query('//span[contains(concat(" ", normalize-space(@class), " "), " material-symbols-outlined ")]');
-        assert_same(4, $icons->length, 'icons (menu, close, space_dashboard, assignment):');
+        // Only the shell's own icons: page content (e.g. the dashboard's) has icons of its own.
+        $icons = $xpath->query('(//nav[@id="hm-sidebar"] | //header[contains(concat(" ", normalize-space(@class), " "), " hm-topbar ")])//span[contains(concat(" ", normalize-space(@class), " "), " material-symbols-outlined ")]');
+        assert_same(4, $icons->length, 'shell icons (menu, close, space_dashboard, assignment):');
         foreach ($icons as $icon) {
             assert_same('true', $icon->getAttribute('aria-hidden'), 'icon ' . shell_text($icon) . ' aria-hidden:');
         }
@@ -255,12 +256,20 @@ return [
             foreach ($scripts as $script) {
                 $srcs[] = $script->getAttribute('src');
             }
-            assert_same(['assets/js/auth.js', 'assets/js/shell.js'], $srcs, "{$name} <head> scripts:");
+            // index.html (ui-dashboard) loads exactly one more deferred page script after shell.js.
+            $expectedSrcs = $name === 'index.html'
+                ? ['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/dashboard.js']
+                : ['assets/js/auth.js', 'assets/js/shell.js'];
+            assert_same($expectedSrcs, $srcs, "{$name} <head> scripts:");
             $auth = $scripts->item(0);
             $shell = $scripts->item(1);
             assert_true($auth->hasAttribute('data-require-session'), "{$name}: auth.js lacks data-require-session.");
             assert_true(!$auth->hasAttribute('defer') && !$auth->hasAttribute('async'), "{$name}: auth.js must not be deferred.");
             assert_true($shell->hasAttribute('defer') && !$shell->hasAttribute('async'), "{$name}: shell.js must load with defer.");
+            if ($name === 'index.html') {
+                $page = $scripts->item(2);
+                assert_true($page->hasAttribute('defer') && !$page->hasAttribute('async'), 'index.html: dashboard.js must load with defer.');
+            }
             assert_same(0, $xpath->query('//body//script')->length, "{$name}: no scripts in <body>:");
         }
         $login = shell_source(APP_ROOT . '/public/login.html');
