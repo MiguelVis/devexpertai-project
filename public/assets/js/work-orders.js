@@ -1,0 +1,290 @@
+/* Work order list (feature ui-work-order-list). Needs auth.js loaded first.
+   HM.workOrders.parse / view / formatDate / fullName are pure (no DOM), so the node harness can test
+   them; the DOM wiring runs only when the page has #list-content. The rows are exactly what
+   get-work-orders returned, in the order returned: nothing is sorted, filtered or recomputed here, and
+   the status / priority names are the API's. The error panel's copy is fixed text in work-orders.html.
+   "Ver", "Nuevo parte" and the floating button are inert here: no listener is attached to them
+   (ui-work-order-detail, ui-create-work-order-manual and ui-ai-prefill wire them). */
+(function () {
+  'use strict';
+
+  const HM = window.HM;
+
+  const ISO_UTC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
+  const DASH = '\u2014';
+
+  function pad(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  // "dd/mm/yyyy HH:mm" in the browser's local time from the API's UTC value; DASH for anything else.
+  function formatDate(iso) {
+    if (typeof iso !== 'string' || !ISO_UTC.test(iso)) {
+      return DASH;
+    }
+    const d = new Date(iso);
+    // An impossible day (2026-02-30) rolls over in some engines: the UTC round trip rejects it.
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 19) + 'Z' !== iso) {
+      return DASH;
+    }
+    return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function fullName(first, last) {
+    return (String(first) + ' ' + String(last)).trim();
+  }
+
+  function isObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function codeName(value) {
+    if (!isObject(value) || typeof value.code !== 'string' || typeof value.name !== 'string') {
+      return null;
+    }
+    return { code: value.code, name: value.name };
+  }
+
+  function nameOf(value) {
+    return isObject(value) && typeof value.name === 'string' ? value.name : null;
+  }
+
+  function row(item) {
+    if (!isObject(item) || !Number.isInteger(item.id) || item.id < 1 || typeof item.created_at !== 'string') {
+      return null;
+    }
+    const status = codeName(item.status);
+    const priority = codeName(item.priority);
+    const location = nameOf(item.location);
+    const l1 = nameOf(item.level1_typology);
+    const l2 = nameOf(item.level2_typology);
+    const l3 = nameOf(item.level3_typology);
+    if (status === null || priority === null || location === null || l1 === null || l2 === null || l3 === null) {
+      return null;
+    }
+    let assignee = null;
+    if (item.assignee !== null) {
+      if (!isObject(item.assignee) || typeof item.assignee.first_name !== 'string' || typeof item.assignee.last_names !== 'string') {
+        return null;
+      }
+      assignee = fullName(item.assignee.first_name, item.assignee.last_names);
+    }
+    return {
+      id: item.id,
+      createdAt: item.created_at,
+      status: status,
+      priority: priority,
+      location: location,
+      type: l1 + ' / ' + l2 + ' / ' + l3,
+      assignee: assignee
+    };
+  }
+
+  // Plain view rows (same order) or null when the body is not the documented shape.
+  function parse(data) {
+    if (!isObject(data) || !Array.isArray(data.work_orders)) {
+      return null;
+    }
+    const out = [];
+    for (let i = 0; i < data.work_orders.length; i++) {
+      const r = row(data.work_orders[i]);
+      if (r === null) {
+        return null;
+      }
+      out.push(r);
+    }
+    return out;
+  }
+
+  // 'list', 'empty', 'redirect' (HM.api.post is already leaving for the login page) or 'error'.
+  // Branches on error.code only: never on the HTTP status and never on the server text.
+  function view(result) {
+    if (result && result.ok === true) {
+      const rows = parse(result.data);
+      if (rows === null) {
+        return 'error';
+      }
+      return rows.length === 0 ? 'empty' : 'list';
+    }
+    const code = result && result.error && typeof result.error.code === 'string' ? result.error.code : '';
+    return code === 'UNAUTHENTICATED' ? 'redirect' : 'error';
+  }
+
+  HM.workOrders = { parse: parse, view: view, formatDate: formatDate, fullName: fullName };
+
+  const content = document.getElementById('list-content');
+  if (!content) {
+    return;
+  }
+
+  const loading = document.getElementById('list-loading');
+  const errorPanel = document.getElementById('list-error');
+  const empty = document.getElementById('list-empty');
+  const retry = document.getElementById('list-retry');
+  const count = document.getElementById('list-count');
+  const cards = document.getElementById('list-cards');
+  const rows = document.getElementById('list-rows');
+  let busy = false;
+
+  function show(state) {
+    loading.hidden = state !== 'loading';
+    errorPanel.hidden = state !== 'error';
+    empty.hidden = state !== 'empty';
+    content.hidden = state !== 'list';
+    if (state !== 'list') {
+      count.hidden = true;
+    }
+  }
+
+  function clear(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.classList.add(className);
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function tag(info) {
+    const span = el('span', 'w3-tag', info.name);
+    span.classList.add('w3-round');
+    span.classList.add('hm-tag');
+    span.setAttribute('data-code', info.code);
+    return span;
+  }
+
+  function assigneeNode(r) {
+    if (r.assignee === null || r.assignee === '') {
+      return el('span', 'hm-unassigned', 'Sin asignar');
+    }
+    return el('span', null, r.assignee);
+  }
+
+  function viewButton(r) {
+    const button = el('button', 'hm-row-button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-action', 'view-work-order');
+    button.setAttribute('data-work-order-id', String(r.id));
+    button.setAttribute('aria-label', 'Ver parte #' + r.id);
+    const icon = el('span', 'material-symbols-outlined', 'visibility');
+    icon.setAttribute('aria-hidden', 'true');
+    button.appendChild(icon);
+    return button;
+  }
+
+  function line(label, valueNode) {
+    const p = el('p', 'hm-wo-line');
+    p.appendChild(el('span', 'hm-wo-label', label));
+    p.appendChild(valueNode);
+    return p;
+  }
+
+  function card(r) {
+    const li = el('li', 'hm-wo-card');
+    li.setAttribute('data-work-order-id', String(r.id));
+    const head = el('div', 'hm-wo-card-head');
+    const who = el('div');
+    who.appendChild(el('span', 'hm-wo-id', '#' + r.id));
+    who.appendChild(el('span', 'hm-wo-date', formatDate(r.createdAt)));
+    const tags = el('div', 'hm-wo-tags');
+    tags.appendChild(tag(r.priority));
+    tags.appendChild(tag(r.status));
+    head.appendChild(who);
+    head.appendChild(tags);
+    li.appendChild(head);
+    li.appendChild(line('Ubicación', el('span', null, r.location)));
+    li.appendChild(line('Tipo', el('span', null, r.type)));
+    li.appendChild(line('Técnico', assigneeNode(r)));
+    const foot = el('div', 'hm-wo-card-foot');
+    foot.appendChild(viewButton(r));
+    li.appendChild(foot);
+    return li;
+  }
+
+  function tableRow(r) {
+    const tr = el('tr');
+    tr.setAttribute('data-work-order-id', String(r.id));
+    function cell(child) {
+      const td = el('td');
+      td.appendChild(child);
+      tr.appendChild(td);
+      return td;
+    }
+    cell(el('span', 'hm-wo-id', '#' + r.id));
+    cell(el('span', null, formatDate(r.createdAt)));
+    cell(tag(r.priority));
+    cell(el('span', null, r.location));
+    cell(el('span', null, r.type));
+    cell(assigneeNode(r));
+    cell(tag(r.status));
+    cell(viewButton(r)).classList.add('hm-wo-actions');
+    return tr;
+  }
+
+  function render(list) {
+    clear(cards);
+    clear(rows);
+    for (let i = 0; i < list.length; i++) {
+      cards.appendChild(card(list[i]));
+      rows.appendChild(tableRow(list[i]));
+    }
+    count.textContent = String(list.length);
+    count.setAttribute('aria-label', list.length + ' partes');
+  }
+
+  function settle(result) {
+    const next = view(result);
+    if (next === 'list') {
+      const list = parse(result.data);
+      render(list);
+      show('list');
+      count.hidden = false;
+    } else if (next === 'empty') {
+      clear(cards);
+      clear(rows);
+      show('empty');
+    } else if (next === 'error') {
+      show('error');
+    }
+    // 'redirect': stay in the loading state while the page leaves.
+  }
+
+  function load() {
+    if (busy) {
+      return Promise.resolve();
+    }
+    busy = true;
+    show('loading');
+    let pending;
+    try {
+      pending = HM.api.post('get-work-orders', {});
+    } catch (e) {
+      pending = Promise.reject(e);
+    }
+    return Promise.resolve(pending).then(
+      function (result) {
+        busy = false;
+        settle(result);
+      },
+      function () {
+        busy = false;
+        show('error');
+      }
+    );
+  }
+
+  retry.addEventListener('click', function () {
+    load();
+  });
+
+  HM.workOrders.load = load;
+  load();
+}());
