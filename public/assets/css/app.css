@@ -546,6 +546,7 @@ body[data-page="work-orders"] .hm-content {
 }
 
 .hm-list-toolbar .hm-button-primary {
+  margin-left: auto; /* stays on the right while the count badge is hidden */
   min-height: 44px;
   display: inline-flex;
   align-items: center;

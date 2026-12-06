@@ -671,3 +671,4 @@
 - Low notes (not blocking, for a later feature or follow-up): toolbar "Nuevo parte" sits left while the count badge is hidden (fix: `margin-left: auto`); an assignee with both names empty would show "Sin asignar"; the `verification` line's "Ver opens the detail, FAB opens AI creation" is deferred to `ui-work-order-detail` / `ui-ai-prefill` per the approved inert decision.
 - Manual browser check: still **PENDING** (steps above); the risks entry stays open until it runs.
 - Status: `accepted`. Next: `ui-work-order-detail` (planner), `api-update-work-order`.
+- Manual browser checks at 360px and 1200px under `php -S` (user, 2026-12-06): all five passed (evidence in `feature_list.json`). At the user's request the orchestrator fixed the validator's low finding: 'Nuevo parte' now stays on the right while the count badge is hidden (`margin-left: auto` in `app.css`). Remaining: the same under XAMPP at `http://localhost/devexpertai/` after merge.
