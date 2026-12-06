@@ -101,4 +101,10 @@ return [
             return ['work_order' => $workOrder];
         }
     ),
+
+    // POST api/get-work-orders-summary: work orders per status (all five) and open work orders per
+    // priority (HIGH, MEDIUM, LOW), zeros included (docs/specs/api-get-work-orders-summary.md). Body ignored.
+    'get-work-orders-summary' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => WorkOrderCatalog::fromConfig(Config::loadDefault())->summary()
+    ),
 ];

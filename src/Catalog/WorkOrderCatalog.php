@@ -30,6 +30,12 @@ use RuntimeException;
  * a limit and offset: the set filters become bound placeholders ANDed into a WHERE between the
  * joins and ORDER_BY, a COUNT over the same joins and WHERE gives the total, and LIMIT/OFFSET
  * follow ORDER_BY. The SQL of workOrders() and workOrder() is unchanged.
+ *
+ * summary() (api-get-work-orders-summary, docs/specs/api-get-work-orders-summary.md) counts work
+ * orders per status (every statuses row, zeros included, by sort_order ascending) and open work
+ * orders per priority (every priorities row, zeros included, by sort_order descending). Open means
+ * the status has is_closed = 0; no status or priority code or id is named here. Codes and names
+ * come from the lookup tables. Two constant SELECTs, no parameters.
  */
 final class WorkOrderCatalog
 {
@@ -70,6 +76,17 @@ final class WorkOrderCatalog
         . ' JOIN users u ON u.id = h.changed_by_user_id'
         . ' WHERE h.work_order_id = ?'
         . ' ORDER BY h.changed_at ASC, h.id ASC';
+
+    /** Work orders per status: one row per statuses row (LEFT JOIN keeps zeros), lifecycle order. */
+    private const STATUS_COUNTS = 'SELECT s.code, s.name, COUNT(w.id) AS work_order_count'
+        . ' FROM statuses s LEFT JOIN work_orders w ON w.status_id = s.id'
+        . ' GROUP BY s.id, s.code, s.name, s.sort_order ORDER BY s.sort_order ASC';
+
+    /** Open work orders per priority: one row per priorities row (zeros kept), most urgent first. */
+    private const OPEN_PRIORITY_COUNTS = 'SELECT p.code, p.name, COUNT(o.id) AS work_order_count'
+        . ' FROM priorities p LEFT JOIN (SELECT w.id, w.priority_id FROM work_orders w'
+        . ' JOIN statuses s ON s.id = w.status_id WHERE s.is_closed = 0) o ON o.priority_id = p.id'
+        . ' GROUP BY p.id, p.code, p.name, p.sort_order ORDER BY p.sort_order DESC';
 
     /**
      * @param Closure(): PDO $connect called once per method call
@@ -203,6 +220,44 @@ final class WorkOrderCatalog
         }
 
         return ['work_orders' => $items, 'total' => $total];
+    }
+
+    /**
+     * Work orders per status and open work orders per priority, for the dashboard.
+     *
+     * The two groups are two statements without a transaction: a work order saved between them may
+     * make them differ by one (accepted for the PoC).
+     *
+     * @return array{
+     *     by_status: list<array{code: string, name: string, count: int}>,
+     *     open_by_priority: list<array{code: string, name: string, count: int}>
+     * }
+     */
+    public function summary(): array
+    {
+        $pdo = ($this->connect)();
+        $byStatus = [];
+        foreach ($pdo->query(self::STATUS_COUNTS)->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $byStatus[] = self::countEntry($row);
+        }
+        $openByPriority = [];
+        foreach ($pdo->query(self::OPEN_PRIORITY_COUNTS)->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $openByPriority[] = self::countEntry($row);
+        }
+        return ['by_status' => $byStatus, 'open_by_priority' => $openByPriority];
+    }
+
+    /**
+     * @param array<string, mixed> $row one row of STATUS_COUNTS or OPEN_PRIORITY_COUNTS
+     * @return array{code: string, name: string, count: int}
+     */
+    private static function countEntry(array $row): array
+    {
+        return [
+            'code' => (string) $row['code'],
+            'name' => (string) $row['name'],
+            'count' => (int) $row['work_order_count'],
+        ];
     }
 
     /**
