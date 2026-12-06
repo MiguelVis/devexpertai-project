@@ -637,3 +637,9 @@
 - Status: `passing`, ready for independent validation.
 - Validator (2026-12-06): **accept**. `./init.sh` re-run twice: exit 0, 113 files 0 errors, 371 tests 0 failures, 0 SKIP (dashboard harness OK 217). Diff scope and frontend constraints confirmed; mutation checks and the 8124 smoke not re-run by the validator (permission limits). Low notes: `frontend_js_test.php` file-count assertion still `>= 3`; long uppercase tile labels may wrap at 360px. Status: `accepted`. Manual 360px/1200px browser check remains PENDING (steps above).
 - Manual browser checks at 360px and 1200px under `php -S` (user, 2026-12-06): all five passed (tiles, inert AI button, menu links, error panel and retry via DevTools request blocking, desktop layout); evidence in `feature_list.json`. Note: the error state is tested by blocking the API request, not with DevTools Offline (offline stops the page itself from loading). Remaining: the same under XAMPP at `http://localhost/devexpertai/` after merge.
+
+### Session 016 (ui-dashboard under XAMPP)
+
+- Date: 2026-12-06
+- After PR #50: the user checked the dashboard at `http://localhost/devexpertai/` at 360px and 1200px: passed. All `ui-dashboard` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
+- Next: `ui-work-order-list`, `api-update-work-order`.
