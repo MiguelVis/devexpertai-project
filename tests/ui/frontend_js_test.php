@@ -79,7 +79,7 @@ if ($node === null) {
 return [
     'node --check accepts every public/assets/js/*.js file' => function () use ($node): void {
         $files = glob(APP_ROOT . '/public/assets/js/*.js') ?: [];
-        assert_true(count($files) >= 3, 'Expected auth.js, login.js and shell.js.');
+        assert_true(count($files) >= 3, 'Expected auth.js, login.js, shell.js and dashboard.js.');
         foreach ($files as $file) {
             $run = frontend_run([$node, '--check', $file]);
             $detail = str_replace(["\r", "\n"], ' ', substr($run['stderr'], 0, 300));
@@ -103,5 +103,14 @@ return [
         assert_same(0, $run['exit'], 'shell harness: ' . $detail);
         assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'shell harness output: ' . $detail);
         assert_true((int) $m[1] >= 30, 'shell harness ran only ' . $m[1] . ' assertions.');
+    },
+
+    'dashboard.js harness passes (parse/view tables, tiles in API order, loading/error/retry, text only)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/dashboard_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'dashboard harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'dashboard harness output: ' . $detail);
+        assert_true((int) $m[1] >= 40, 'dashboard harness ran only ' . $m[1] . ' assertions.');
     },
 ];

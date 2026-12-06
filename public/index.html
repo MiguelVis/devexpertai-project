@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="assets/css/icons.css">
   <link rel="stylesheet" href="assets/css/app.css">
   <script src="assets/js/shell.js" defer></script>
+  <script src="assets/js/dashboard.js" defer></script>
 </head>
 <body data-app="hotel-maintenance" data-page="dashboard">
   <!-- hm-shell:start -->
@@ -63,7 +64,29 @@
       <noscript>
         <div class="w3-panel hm-panel hm-panel-danger">Activa JavaScript para usar la aplicación.</div>
       </noscript>
-      <p class="hm-muted">El dashboard estará disponible próximamente.</p>
+      <div id="dashboard-loading" class="hm-state" role="status">
+        <span class="hm-spinner" aria-hidden="true"></span>
+        <span>Cargando…</span>
+      </div>
+      <div id="dashboard-error" class="w3-panel hm-panel hm-panel-danger" role="alert" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>No se pudieron cargar los datos.</span>
+        <button type="button" id="dashboard-retry" class="w3-button w3-white w3-border w3-round hm-retry">Reintentar</button>
+      </div>
+      <div id="dashboard-tiles" hidden>
+        <section>
+          <h2 class="hm-section-title">Por estado</h2>
+          <ul id="tiles-status" class="hm-tiles hm-tiles-status"></ul>
+        </section>
+        <section>
+          <h2 class="hm-section-title">Abiertos por prioridad</h2>
+          <ul id="tiles-priority" class="hm-tiles hm-tiles-priority"></ul>
+        </section>
+      </div>
+      <button type="button" id="hm-fab-ai" class="hm-fab" data-action="new-ai">
+        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+        <span>Nuevo con IA</span>
+      </button>
     </main>
   </div>
 </body>
