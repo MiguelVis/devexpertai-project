@@ -495,3 +495,4 @@
 - The orchestrator fixed the stale "future" wording in the ARCHITECTURE.md API bullets. Open follow-up: the "issues SELECTs" assertion in `tests/api/location_catalog_test.php` is blunt.
 - PENDING: manual "Claude Code lists and runs `list_work_orders`" (needs the claude CLI; not run in this session).
 - Status: `accepted`.
+- Manual Claude Code check (orchestrator, 2026-12-06): done. A headless Claude Code run with `--mcp-config` (this worktree's `mcp/server.php`) and `--strict-mcp-config` listed the five tools, answered 'rooms with an open wifi work order' (101 and 305) with `list_typologies` + `list_locations` + `list_work_orders{level3_typology_id, location_type_id, open_only}`, and ran `get_work_order{id:1}`; 0 denials. Evidence in `feature_list.json`. Note: the client needed `list_locations` only to learn the Habitación `location_type_id`.
