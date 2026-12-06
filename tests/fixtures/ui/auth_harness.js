@@ -1,7 +1,8 @@
 // Node harness for public/assets/js/auth.js and login.js (feature ui-login).
 // Usage: node tests/fixtures/ui/auth_harness.js <public dir>
 // Node built-ins only (vm, fs, path, assert). Loads the scripts into a vm context with stubbed
-// window, document.currentScript, localStorage, location, history, fetch and console.
+// window, document.currentScript, localStorage, location, history, fetch and console, and a
+// document.cookie spy (no flow may write a cookie; checked per env and once for the whole run).
 // Prints "OK <n>" and exits 0, or "FAIL <test>: <message>" and exits 1 on the first failure.
 // All tokens here are fake test values.
 'use strict';
@@ -31,6 +32,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const json = (value) => JSON.stringify(value);
 
 let assertions = 0;
+let cookieWritesTotal = 0;
 function ok(condition, message) {
   assertions++;
   assert.ok(condition, message);
@@ -51,7 +53,7 @@ function makeEnv(options) {
   if (opts.stored !== undefined) {
     store.set('hm.session', opts.stored);
   }
-  const env = { replaced: [], fetchCalls: [], consoleCalls: 0, store: store, historyCalls: [] };
+  const env = { replaced: [], fetchCalls: [], consoleCalls: 0, store: store, historyCalls: [], cookieWrites: 0 };
   const deny = () => { if (opts.storageThrows) { throw new Error('storage denied'); } };
   const localStorage = {
     getItem(key) { deny(); return store.has(key) ? store.get(key) : null; },
@@ -62,7 +64,12 @@ function makeEnv(options) {
     src: root + 'assets/js/auth.js',
     hasAttribute(name) { return opts.requireSession === true && name === 'data-require-session'; }
   };
-  const document = { currentScript: script, getElementById() { return null; } };
+  const document = {
+    currentScript: script,
+    getElementById() { return null; },
+    get cookie() { return ''; },
+    set cookie(value) { env.cookieWrites++; cookieWritesTotal++; }
+  };
   const consoleSpy = new Proxy({}, { get: () => () => { env.consoleCalls++; } });
   const ctx = {
     document: document,
@@ -99,6 +106,7 @@ function noTokenLeak(env, label) {
     ok(!url.includes(TOKEN), label + ': token found in a URL');
   }
   ok(env.consoleCalls === 0, label + ': console was called');
+  ok(env.cookieWrites === 0, label + ': document.cookie was written');
 }
 
 const MALFORMED = {
@@ -241,6 +249,30 @@ test('api.post: UNAUTHENTICATED clears the session and redirects to the expired 
   noTokenLeak(env, 'unauthenticated');
 });
 
+// ui-app-shell gap tests: the redirect depends on error.code only, never on the HTTP status.
+test('api.post: a 401 with another code keeps the session; UNAUTHENTICATED with 403/500 still expires it', async () => {
+  for (const code of ['FORBIDDEN', 'INVALID_CREDENTIALS']) {
+    const body = json({ error: { code: code, message: 'x' } });
+    const env = makeEnv({ stored: json(GOOD), fetch: async () => response(401, body) });
+    const result = await env.HM.api.post('get-users');
+    same(result.ok, false, code);
+    same(result.status, 401, code);
+    same(result.error.code, code, code);
+    same(env.replaced, [], code + ' redirected');
+    same(env.stored(), json(GOOD), code + ' session cleared');
+    noTokenLeak(env, '401 ' + code);
+  }
+  for (const status of [403, 500]) {
+    const body = '{"error":{"code":"UNAUTHENTICATED","message":"x"}}';
+    const env = makeEnv({ stored: json(GOOD), fetch: async () => response(status, body) });
+    const result = await env.HM.api.post('get-users');
+    same(result.error.code, 'UNAUTHENTICATED', String(status));
+    same(env.stored(), null, status + ' session kept');
+    same(env.replaced, [ROOT + 'login.html?session=expired'], status + ' redirect');
+    noTokenLeak(env, status + ' UNAUTHENTICATED');
+  }
+});
+
 test('api.post with auth:false sends no token and never redirects', async () => {
   const body = '{"error":{"code":"INVALID_CREDENTIALS","message":"Usuario o contraseña incorrectos."}}';
   const env = makeEnv({ stored: json(GOOD), fetch: async () => response(401, body) });
@@ -347,5 +379,10 @@ test('login.outcome maps every row of the copy table by error.code', () => {
       process.exit(1);
     }
   }
+  if (cookieWritesTotal !== 0) {
+    console.log('FAIL document.cookie: written ' + cookieWritesTotal + ' time(s) during the run');
+    process.exit(1);
+  }
+  assertions++;
   console.log('OK ' + assertions);
 })();

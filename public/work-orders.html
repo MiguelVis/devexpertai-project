@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Partes de trabajo · MaintOps AI</title>
+  <script src="assets/js/auth.js" data-require-session></script>
+  <link rel="icon" type="image/png" href="assets/img/brand/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/brand/favicon.png">
+  <link rel="stylesheet" href="assets/vendor/w3css/w3.css">
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/icons.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/shell.js" defer></script>
+</head>
+<body data-app="hotel-maintenance" data-page="work-orders">
+  <!-- hm-shell:start -->
+  <nav id="hm-sidebar" class="w3-sidebar w3-bar-block w3-collapse hm-sidebar" aria-label="Menú principal">
+    <div class="hm-sidebar-brand">
+      <img src="assets/img/brand/logo-mark.png" width="34" height="32" alt="Demo Hotel">
+      <div class="hm-brand-text">
+        <span class="hm-brand-name">MaintOps AI</span>
+        <span class="hm-brand-hotel">Demo Hotel</span>
+      </div>
+      <button type="button" class="hm-icon-button w3-hide-large" data-shell-close aria-label="Cerrar menú">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <div class="hm-user w3-hide-large">
+      <span class="hm-avatar" data-shell-initials aria-hidden="true"></span>
+      <span data-shell-name></span>
+    </div>
+    <a href="index.html" class="w3-bar-item w3-button hm-nav-item" data-nav="dashboard">
+      <span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>
+      <span>Dashboard</span>
+    </a>
+    <a href="work-orders.html" class="w3-bar-item w3-button hm-nav-item" data-nav="work-orders">
+      <span class="material-symbols-outlined" aria-hidden="true">assignment</span>
+      <span>Partes de trabajo</span>
+    </a>
+  </nav>
+  <div id="hm-overlay" class="w3-overlay w3-hide-large" data-shell-close></div>
+  <div class="w3-main hm-main">
+    <header class="hm-topbar">
+      <button type="button" id="hm-menu-toggle" class="hm-topbar-button w3-hide-large" aria-controls="hm-sidebar" aria-expanded="false" aria-label="Abrir menú">
+        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+      </button>
+      <div class="hm-topbar-brand w3-hide-large">
+        <img src="assets/img/brand/logo-mark.png" width="34" height="32" alt="Demo Hotel">
+        <div class="hm-brand-text">
+          <span class="hm-brand-name">MaintOps AI</span>
+          <span class="hm-brand-hotel">Demo Hotel</span>
+        </div>
+      </div>
+      <div class="hm-topbar-user">
+        <span class="hm-avatar" data-shell-initials aria-hidden="true"></span>
+        <span class="w3-hide-small w3-hide-medium" data-shell-name></span>
+      </div>
+    </header>
+  <!-- hm-shell:end -->
+    <main id="hm-content" class="hm-content">
+      <h1>Partes de trabajo</h1>
+      <noscript>
+        <div class="w3-panel hm-panel hm-panel-danger">Activa JavaScript para usar la aplicación.</div>
+      </noscript>
+      <p class="hm-muted">La lista de partes de trabajo estará disponible próximamente.</p>
+    </main>
+  </div>
+</body>
+</html>
