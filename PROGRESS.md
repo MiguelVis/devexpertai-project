@@ -684,3 +684,9 @@
 - Status: `passing`, ready for independent validation. Next: `ui-edit-work-order` (after acceptance), `ui-work-order-list`.
 - Validator 2026-12-06: **accept**. Re-ran `./init.sh` (392/0) and the feature tests (21/0, api 197/0). Its own smoke on 8129 covered the full lifecycle table, the closed and back-move 409s, ignored non-editable keys, and three updates queued behind a held row lock with no lost history entry. Status set to `accepted`. Open question for `ui-edit-work-order`: whether to allow a move back from En resolución (the domain model's Edge Cases text and its diagram disagree).
 - User decisions after acceptance (2026-12-06): no back-move from En resolución (only Resuelto or Cancelado) and no direct Pendiente to En resolución in one call; both open questions moved to Resolved in `docs/risks-and-open-questions.md`, and the `docs/domain-model.md` Edge Cases sentence that suggested a back-move now matches the diagram. Behaviour unchanged.
+
+### Session 017 (orchestrator model)
+
+- Date: 2026-12-06
+- User decision after a second usage review (feature-flow subagents were 64% of usage; about half of each recent session was still Opus): the headless session command in `.agents/skills/github-flow/SKILL.md` now passes `--model sonnet`, so the orchestrator runs on Sonnet. `validator` has no model line and inherits the session model, so it runs on Sonnet too (the user chose this over pinning it to Opus with `model: opus`). Applies to sessions started after this commit reaches `poc-mvp`.
+- Watch: if validator quality drops (missed defects, weaker mutation checks), pin it with `model: opus` in `.claude/agents/validator.md`.
