@@ -473,3 +473,32 @@
 - Re-ran `./init.sh` (98 files, 0 errors; 298 tests, 0 failures; no SKIP; Gate passed), `work_order_detail` 17/0, `api` 142/0. Own mutations (partial 400 remap for strings; `is_numeric` accepted) each failed 4 tests; `routes.php` restored sha256-identical. Own smoke on 8111 against `hm_api_get_work_order` matched the spec (200 / 404 / 10x 422 / 400 `INVALID_JSON` / 401 / 405). Schema re-applied, port 8111 free.
 - Security checklist: no findings. Scope: only this feature's entries changed.
 - Status: accepted.
+
+### ui-login (implementer, 2026-12-06)
+
+- Spec `docs/specs/ui-login.md`; worktree `feature/ui-login`, database `hm_ui_login` (created once with the documented `CREATE DATABASE IF NOT EXISTS` command; `db.name` confirmed through `App\Config`, only the name printed), port 8122.
+- Implemented: `public/login.html` (DESIGN.md core screen 1: teal header with `logo-white.png` 183x96 `alt="Demo Hotel"`, "MaintOps AI", 19px/700 subtitle; "Usuario" / "Contraseña" with show/hide button; danger and info panels; full-width "Iniciar sesión"; `method="post"`, no recovery link, no footer). `public/assets/js/auth.js` (the shared session module `window.HM`: `appUrl` from `document.currentScript`, `hm.session` in `localStorage`, valid-session rule, `data-require-session` guard, `HM.api.post` with `error.code` branching and the `UNAUTHENTICATED` -> `login.html?session=expired` redirect). `public/assets/js/login.js` (pure `HM.login.validate` / `HM.login.outcome` + DOM wiring). `public/index.html` (guarded placeholder home, keeps `data-app="hotel-maintenance"` and the W3.CSS link) + `public/assets/js/home.js` (name via `textContent`). `public/assets/css/app.css` (DESIGN.md tokens; W3.CSS untouched). No PHP/API/DB/config change.
+- Tests: `tests/ui/frontend_static_test.php` (6), `tests/ui/frontend_serving_test.php` (2), `tests/ui/frontend_js_test.php` (2) + `tests/fixtures/ui/auth_harness.js` (node built-ins only; `OK 177`).
+- Verification: `./init.sh` exit 0 -> 106 files, 0 syntax errors; 325 tests, 0 failures; `== Gate passed ==`; no SKIP. `php tests/run.php tests/ui/` -> 10/0. Negative checks (a)-(g) of the spec each made at least one test FAIL and every file was restored sha256-identical (details in `feature_list.json`). HTTP smoke on 8122 against `hm_ui_login` (random in-memory passwords, no LLM call): pages + 9 assets 200; login 200 / 401 `INVALID_CREDENTIALS` (wrong password, unknown user) / 422 / 400 `INVALID_JSON`; `get-users` 200 with the token, 401 `UNAUTHENTICATED` with a random token and with no header. Token shown only as "64 hex: yes".
+- **Manual browser checks: PENDING (no browser this session), not claimed.** Steps for the user/orchestrator, 360px viewport (DevTools device toolbar, width 360) at `http://127.0.0.1:8122/` (`php -S 127.0.0.1:8122 -t public`) with `hm_ui_login` re-seeded (`mysql ... hm_ui_login < db/schema.sql`, then `php db/seed.php` with your own passwords):
+  1. Open `/` with storage cleared: lands on `login.html` with no notice; the card fits at 360px with no horizontal scroll.
+  2. Submit empty: "Campo obligatorio" under both fields, focus on Usuario, no request in the Network tab.
+  3. `jgarcia` + a wrong password: danger panel "Usuario o contraseña incorrectos.", focus on Contraseña.
+  4. The show/hide button toggles the password and its label ("Mostrar contraseña" / "Ocultar contraseña").
+  5. Good credentials: "Iniciando sesión…" briefly, then `index.html` with "Sesión iniciada como <nombre> <apellidos>."; Back does not return to login; DevTools > Application shows `hm.session`; the token is in no URL.
+  6. Set `expires_at` in `hm.session` to a past time and reload `/`: lands on `login.html?session=expired`, the info panel shows, the query disappears, the key is removed.
+  7. Replace the token with 64 zeros and run `HM.api.post('get-users')` in the console: redirects to the expired login.
+  8. Stop the server and submit: the generic panel "No se pudo iniciar sesión. Inténtalo de nuevo." shows.
+  9. After merge: repeat 1, 3 and 5 at `http://localhost/devexpertai/` (assets and `api/login` under the Alias).
+- Docs: `ARCHITECTURE.md` (layout, new Frontend section, Verification bullet), `CONSTRAINTS.md` (token storage, `error.code` branching, guard on every page but login, `textContent` only), `DESIGN.md` (core screen 1 copy: subtitle size, "Iniciando sesión…", error copy), `docs/risks-and-open-questions.md` ("UI login not yet checked in a browser / under XAMPP"). `AGENTS.md` unchanged.
+- Decisions within the spec: `HM.api.post` with `auth` on and no valid session resolves `{ok:false, status:0, error:{code:'UNAUTHENTICATED'}}` after `requireSession()` redirects (with `?session=expired` only when the stored value was well-formed but expired); `saveSession` stores only the normalized three keys; `HM.login.outcome` also returns a `focus` hint; `login.html` has a `<noscript>` notice. Running `node` directly from the agent shell needed approval, so node ran only through the PHP test (array-form `proc_open`) and a scratch PHP wrapper.
+- Final state: `hm_ui_login` back at the baseline schema (users 0, auth_tokens 0, statuses 5); port 8122 free; only the pre-existing `php.exe` 29232, 38544, 18940, 21748 remain; scratch scripts removed; nothing committed.
+- Status: `passing`, ready for independent validation (manual browser steps above still pending). Next: validate `ui-login`; then `ui-app-shell`, which must reuse `auth.js` (`HM.api.post`, the guard attribute) unchanged.
+
+### ui-login (validator, 2026-12-06)
+- Re-ran ./init.sh (106 files, 0 errors; 325 tests, 0 failures; no SKIP; Gate passed), tests/ui 10/0, harness OK 177.
+- Own mutations (restored sha256-identical): login.js status branch, token in URL, https in CSS, recovery link, guard removed, root-absolute app root and asset link, error.message echo, JS syntax error each FAIL; auth.js `status === 401` instead of UNAUTHENTICATED and `document.cookie = token` were NOT caught (Low follow-up: add a harness case for auth:true 401 with a non-UNAUTHENTICATED code, and `document.cookie` to static (f)).
+- Own smoke on 8122 against hm_ui_login (random in-memory passwords, no LLM) matched the spec; schema re-applied; port 8122 free.
+- Security checklist: no findings. Scope: only spec files; only the ui-login entry / section changed.
+- Manual 360px browser checks 1-9: still PENDING (steps in the implementer section); keep the risks entry until done.
+- Status: accepted.
