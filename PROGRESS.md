@@ -502,3 +502,4 @@
 - Security checklist: no findings. Scope: only spec files; only the ui-login entry / section changed.
 - Manual 360px browser checks 1-9: still PENDING (steps in the implementer section); keep the risks entry until done.
 - Status: accepted.
+- User decisions after acceptance (2026-12-06): Node.js kept as optional test tooling only, for syntax and test purposes, never in the resulting app (recorded in `AGENTS.md` and `CONSTRAINTS.md`); the token stays in `localStorage` (a tab close does not end the session; switching to `sessionStorage` is a one-line change if phones are shared).
