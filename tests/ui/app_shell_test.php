@@ -221,6 +221,10 @@ return [
         foreach (shell_guarded_pages() as $name => $path) {
             $html = shell_source($path);
             foreach (['Cerrar sesión', 'logout', 'Nuevo parte', 'Online', 'MCP', 'Versión', 'Supervisor', 'Grand Hotel'] as $forbidden) {
+                // "Nuevo parte" belongs to the work order list (ui-work-order-list); every other word stays forbidden.
+                if ($forbidden === 'Nuevo parte' && $name === 'work-orders.html') {
+                    continue;
+                }
                 assert_true(stripos($html, $forbidden) === false, "{$name} contains '{$forbidden}'.");
             }
         }
@@ -257,18 +261,21 @@ return [
                 $srcs[] = $script->getAttribute('src');
             }
             // index.html (ui-dashboard) loads exactly one more deferred page script after shell.js.
-            $expectedSrcs = $name === 'index.html'
-                ? ['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/dashboard.js']
-                : ['assets/js/auth.js', 'assets/js/shell.js'];
+            // work-orders.html (ui-work-order-list) loads work-orders.js the same way.
+            $pageScripts = ['index.html' => 'assets/js/dashboard.js', 'work-orders.html' => 'assets/js/work-orders.js'];
+            $expectedSrcs = ['assets/js/auth.js', 'assets/js/shell.js'];
+            if (isset($pageScripts[$name])) {
+                $expectedSrcs[] = $pageScripts[$name];
+            }
             assert_same($expectedSrcs, $srcs, "{$name} <head> scripts:");
             $auth = $scripts->item(0);
             $shell = $scripts->item(1);
             assert_true($auth->hasAttribute('data-require-session'), "{$name}: auth.js lacks data-require-session.");
             assert_true(!$auth->hasAttribute('defer') && !$auth->hasAttribute('async'), "{$name}: auth.js must not be deferred.");
             assert_true($shell->hasAttribute('defer') && !$shell->hasAttribute('async'), "{$name}: shell.js must load with defer.");
-            if ($name === 'index.html') {
+            if (isset($pageScripts[$name])) {
                 $page = $scripts->item(2);
-                assert_true($page->hasAttribute('defer') && !$page->hasAttribute('async'), 'index.html: dashboard.js must load with defer.');
+                assert_true($page->hasAttribute('defer') && !$page->hasAttribute('async'), "{$name}: the page script must load with defer.");
             }
             assert_same(0, $xpath->query('//body//script')->length, "{$name}: no scripts in <body>:");
         }

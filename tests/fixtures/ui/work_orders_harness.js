@@ -1,0 +1,589 @@
+// Node harness for public/assets/js/work-orders.js (feature ui-work-order-list).
+// Usage: node tests/fixtures/ui/work_orders_harness.js <public dir>
+// Node built-ins only (vm, fs, path, assert). Builds a fake DOM from the real work-orders.html (every
+// element after <body> with an id), loads auth.js and then work-orders.js into a vm context and
+// stubs HM.api.post with scripted results. Fake elements throw on innerHTML / outerHTML /
+// insertAdjacentHTML and count their listeners; document.cookie, storage, console and fetch are spied.
+// Prints "OK <n>" and exits 0, or "FAIL <test>: <message>" and exits 1 on the first failure.
+// All names, tokens and ids here are fake test values.
+'use strict';
+
+// Must be set before any Date is created so the local-time checks run in a known zone.
+process.env.TZ = 'Europe/Madrid';
+
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+const publicDir = process.argv[2];
+if (!publicDir) {
+  console.log('FAIL usage: node work_orders_harness.js <public dir>');
+  process.exit(1);
+}
+const read = (rel) => fs.readFileSync(path.join(publicDir, rel), 'utf8');
+const authSrc = read('assets/js/auth.js');
+const listSrc = read('assets/js/work-orders.js');
+const PAGE = read('work-orders.html');
+
+const ROOT = 'http://127.0.0.1:8125/';
+
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+let assertions = 0;
+function ok(condition, message) {
+  assertions++;
+  assert.ok(condition, message);
+}
+function same(actual, expected, message) {
+  assertions++;
+  assert.deepStrictEqual(plain(actual), plain(expected), message);
+}
+
+const item = (id, createdAt, statusCode, statusName, priorityCode, priorityName, assignee, extra) => Object.assign({
+  id: id,
+  created_at: createdAt,
+  status: { code: statusCode, name: statusName },
+  priority: { code: priorityCode, name: priorityName },
+  location: { id: 10 + id, name: 'Habitación ' + (100 + id), location_type: 'Habitación' },
+  level1_typology: { id: 1, name: 'Fontanería' },
+  level2_typology: { id: 2, name: 'Grifería' },
+  level3_typology: { id: 3, name: 'Fuga' + id },
+  creator: { id: 1, first_name: 'Ana', last_names: 'Prueba' },
+  assignee: assignee,
+  description: 'Descripción ' + id
+}, extra || {});
+
+// A realistic response, newest first: every status and priority code, assigned and unassigned, an unknown code.
+const REAL = {
+  work_orders: [
+    item(9, '2026-07-01T10:00:00Z', 'PENDING', 'Pendiente', 'HIGH', 'Alta', null),
+    item(8, '2026-01-15T10:00:00Z', 'ASSIGNED', 'Asignado', 'MEDIUM', 'Media', { id: 2, first_name: 'Luis', last_names: 'Fake Dos' }),
+    item(7, '2026-01-14T09:05:00Z', 'SOLVING', 'En resolución', 'LOW', 'Baja', { id: 3, first_name: 'Eva', last_names: '' }),
+    item(6, '2026-01-13T09:05:00Z', 'SOLVED', 'Resuelto', 'HIGH', 'Alta', { id: 2, first_name: 'Luis', last_names: 'Fake Dos' }),
+    item(5, '2026-01-12T09:05:00Z', 'CANCELLED', 'Cancelado', 'MEDIUM', 'Media', null),
+    item(4, '2026-01-11T09:05:00Z', 'ON_HOLD', 'En espera', 'URGENT', 'Urgente', null)
+  ]
+};
+const clone = () => JSON.parse(JSON.stringify(REAL));
+const success = (data) => ({ ok: true, status: 200, data: data, error: null });
+const failure = (code, status, message) => ({ ok: false, status: status, data: null, error: { code: code, message: message || 'server text' } });
+
+/** @return {Map<string, object>} id => attributes of the tags after <body> that have an id */
+function parseIds(html) {
+  const bodyAt = html.search(/<body[\s>]/);
+  const tags = new Map();
+  const tagPattern = /<([a-zA-Z][a-zA-Z0-9-]*)(\s[^>]*)?>/g;
+  tagPattern.lastIndex = bodyAt;
+  let match;
+  while ((match = tagPattern.exec(html)) !== null) {
+    const attrs = {};
+    const attrPattern = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*"([^"]*)")?/g;
+    let a;
+    while ((a = attrPattern.exec(match[2] || '')) !== null) {
+      attrs[a[1]] = a[2] === undefined ? '' : a[2];
+    }
+    if ('id' in attrs) {
+      tags.set(attrs.id, { tag: match[1], attrs: attrs });
+    }
+  }
+  return tags;
+}
+
+function makeElement(env, tag, attrs) {
+  const map = new Map(Object.entries(attrs || {}));
+  const classes = new Set(((attrs && attrs.class) || '').split(/\s+/).filter(Boolean));
+  const listeners = {};
+  let text = '';
+  const el = {
+    tagName: tag.toUpperCase(),
+    children: [],
+    hidden: !!(attrs && 'hidden' in attrs),
+    classList: {
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      contains(c) { return classes.has(c); }
+    },
+    getAttribute(name) { return map.has(name) ? map.get(name) : null; },
+    setAttribute(name, value) { map.set(name, String(value)); },
+    removeAttribute(name) { map.delete(name); },
+    hasAttribute(name) { return map.has(name); },
+    addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
+    listenerCount() { return Object.values(listeners).reduce((n, list) => n + list.length, 0); },
+    appendChild(child) { el.children.push(child); return child; },
+    removeChild(child) {
+      const at = el.children.indexOf(child);
+      if (at < 0) {
+        throw new Error('removeChild: not a child');
+      }
+      el.children.splice(at, 1);
+      return child;
+    },
+    get firstChild() { return el.children.length ? el.children[0] : null; },
+    get textContent() { return text; },
+    set textContent(value) { text = String(value); env.texts.push(text); },
+    get innerHTML() { throw new Error('innerHTML read'); },
+    set innerHTML(value) { throw new Error('innerHTML written'); },
+    get outerHTML() { throw new Error('outerHTML read'); },
+    set outerHTML(value) { throw new Error('outerHTML written'); },
+    insertAdjacentHTML() { throw new Error('insertAdjacentHTML used'); },
+    fire(type) {
+      for (const fn of (listeners[type] || []).slice()) {
+        fn.call(el, { type: type });
+      }
+    }
+  };
+  return el;
+}
+
+/** A promise that the test settles by hand. */
+function deferred() {
+  const d = {};
+  d.promise = new Promise((resolve, reject) => { d.resolve = resolve; d.reject = reject; });
+  return d;
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** options.script: results / deferreds / functions handed out by HM.api.post in order. */
+function makeEnv(options) {
+  const opts = options || {};
+  const env = { calls: [], texts: [], created: [], cookieReads: 0, cookieWrites: 0, consoleCalls: 0, fetchCalls: 0, storageTouches: 0, replaced: [] };
+  const ids = parseIds(PAGE);
+  const els = new Map();
+  for (const [id, t] of ids) {
+    els.set(id, makeElement(env, t.tag, t.attrs));
+  }
+  const document = {
+    currentScript: { src: ROOT + 'assets/js/auth.js', hasAttribute(name) { return name === 'data-require-session'; } },
+    getElementById(id) { return els.get(id) || null; },
+    createElement(tag) { const made = makeElement(env, tag, {}); env.created.push(made); return made; },
+    addEventListener() {},
+    get cookie() { env.cookieReads++; return ''; },
+    set cookie(value) { env.cookieWrites++; },
+    write() { throw new Error('document.write used'); }
+  };
+  const ctx = {
+    document: document,
+    URL: URL,
+    Date: Date,
+    AbortController: AbortController,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    console: new Proxy({}, { get: () => () => { env.consoleCalls++; } }),
+    location: { href: ROOT + 'work-orders.html', search: '', replace(url) { env.replaced.push(String(url)); } },
+    history: { replaceState() {} },
+    fetch() { env.fetchCalls++; return Promise.reject(new Error('no fetch')); }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  Object.defineProperty(ctx, 'localStorage', {
+    configurable: true,
+    value: { getItem() { return null; }, setItem() {}, removeItem() {} }
+  });
+  vm.runInContext(authSrc, ctx, { filename: 'auth.js' });
+  document.currentScript = null;
+  env.replaced.length = 0;
+  for (const name of ['localStorage', 'sessionStorage']) {
+    Object.defineProperty(ctx, name, {
+      configurable: true,
+      get() { env.storageTouches++; return { getItem() { return null; }, setItem() {}, removeItem() {} }; }
+    });
+  }
+
+  const script = (opts.script || []).slice();
+  ctx.HM.api.post = function (endpoint, body, options2) {
+    env.calls.push({ endpoint: endpoint, body: body, options: options2 });
+    const next = script.shift();
+    if (next === undefined) {
+      return Promise.reject(new Error('unscripted call'));
+    }
+    if (typeof next === 'function') {
+      return next();
+    }
+    if (next && typeof next.then === 'function') {
+      return next;
+    }
+    if (next && next.promise) {
+      return next.promise;
+    }
+    return Promise.resolve(next);
+  };
+  if (!opts.skipLoad) {
+    vm.runInContext(listSrc, ctx, { filename: 'work-orders.js' });
+  }
+  env.ctx = ctx;
+  env.HM = ctx.HM;
+  env.el = (id) => els.get(id);
+  env.run = () => vm.runInContext(listSrc, ctx, { filename: 'work-orders.js' });
+  return env;
+}
+
+function shown(env) {
+  return {
+    loading: !env.el('list-loading').hidden,
+    error: !env.el('list-error').hidden,
+    empty: !env.el('list-empty').hidden,
+    list: !env.el('list-content').hidden,
+    count: !env.el('list-count').hidden
+  };
+}
+const LOADING = { loading: true, error: false, empty: false, list: false, count: false };
+const ERROR = { loading: false, error: true, empty: false, list: false, count: false };
+const EMPTY = { loading: false, error: false, empty: true, list: false, count: false };
+const LIST = { loading: false, error: false, empty: false, list: true, count: true };
+
+function clean(env, label) {
+  same(env.cookieWrites, 0, label + ': document.cookie written');
+  same(env.cookieReads, 0, label + ': document.cookie read');
+  same(env.consoleCalls, 0, label + ': console called');
+  same(env.fetchCalls, 0, label + ': fetch called');
+  same(env.storageTouches, 0, label + ': storage touched');
+}
+
+const textOf = (node) => node.textContent + node.children.map(textOf).join('');
+const findAll = (node, pred) => {
+  const out = [];
+  (function walk(n) {
+    for (const c of n.children) {
+      if (pred(c)) { out.push(c); }
+      walk(c);
+    }
+  }(node));
+  return out;
+};
+const hasClass = (node, c) => node.classList.contains(c);
+
+const tests = [];
+function test(name, fn) { tests.push([name, fn]); }
+
+test('the real page has the list ids and starts in the loading state', () => {
+  const ids = parseIds(PAGE);
+  for (const id of ['list-loading', 'list-error', 'list-retry', 'list-empty', 'list-empty-new', 'list-content', 'list-cards', 'list-rows', 'list-count', 'hm-new-work-order', 'hm-fab-ai']) {
+    ok(ids.has(id), 'work-orders.html lacks #' + id);
+  }
+  ok(!('hidden' in ids.get('list-loading').attrs), 'loading must be visible by default');
+  for (const id of ['list-error', 'list-empty', 'list-content', 'list-count']) {
+    ok('hidden' in ids.get(id).attrs, id + ' must start hidden');
+  }
+});
+
+test('parse accepts the documented shape and yields plain rows in order', () => {
+  const env = makeEnv({ script: [new Promise(() => {})] });
+  const rows = env.HM.workOrders.parse(clone());
+  same(rows.map((r) => r.id), [9, 8, 7, 6, 5, 4], 'ids in order');
+  same(rows[0], {
+    id: 9, createdAt: '2026-07-01T10:00:00Z', status: { code: 'PENDING', name: 'Pendiente' }, priority: { code: 'HIGH', name: 'Alta' },
+    location: 'Habitación 109', type: 'Fontanería / Grifería / Fuga9', assignee: null
+  }, 'first row');
+  same(rows[1].assignee, 'Luis Fake Dos', 'assignee full name');
+  same(rows[2].assignee, 'Eva', 'last_names empty is trimmed');
+  same(env.HM.workOrders.parse({ work_orders: [] }), [], 'empty list is valid');
+  const extra = clone();
+  extra.more = 1;
+  extra.work_orders[0].unknown_key = true;
+  same(env.HM.workOrders.parse(extra).length, 6, 'extra keys are ignored');
+});
+
+test('parse table', () => {
+  const env = makeEnv({ script: [new Promise(() => {})] });
+  const parse = env.HM.workOrders.parse;
+  const good = () => item(1, '2026-01-01T00:00:00Z', 'PENDING', 'Pendiente', 'LOW', 'Baja', null);
+  const mutate = (fn) => { const o = good(); fn(o); return { work_orders: [o] }; };
+  const bad = [
+    ['null', null], ['string', 'x'], ['array', []], ['empty object', {}],
+    ['work_orders not an array', { work_orders: {} }],
+    ['null item', { work_orders: [null] }],
+    ['array item', { work_orders: [[1]] }],
+    ['no id', mutate((o) => { delete o.id; })],
+    ['string id', mutate((o) => { o.id = '1'; })],
+    ['id 0', mutate((o) => { o.id = 0; })],
+    ['id 1.5', mutate((o) => { o.id = 1.5; })],
+    ['no created_at', mutate((o) => { delete o.created_at; })],
+    ['numeric created_at', mutate((o) => { o.created_at = 5; })],
+    ['no status', mutate((o) => { delete o.status; })],
+    ['status without name', mutate((o) => { delete o.status.name; })],
+    ['status without code', mutate((o) => { delete o.status.code; })],
+    ['priority without name', mutate((o) => { o.priority = { code: 'LOW' }; })],
+    ['no location', mutate((o) => { delete o.location; })],
+    ['location without name', mutate((o) => { o.location = { id: 1 }; })],
+    ['level1 without name', mutate((o) => { o.level1_typology = {}; })],
+    ['level2 missing', mutate((o) => { delete o.level2_typology; })],
+    ['level3 numeric name', mutate((o) => { o.level3_typology = { name: 3 }; })],
+    ['assignee undefined', mutate((o) => { delete o.assignee; })],
+    ['assignee without names', mutate((o) => { o.assignee = { id: 1 }; })],
+    ['assignee string', mutate((o) => { o.assignee = 'Luis'; })],
+    ['one bad among good', { work_orders: [good(), { id: 2 }] }]
+  ];
+  for (const [label, data] of bad) {
+    same(parse(data), null, 'parse must reject: ' + label);
+  }
+});
+
+test('view table: code decides, never the status or the message', () => {
+  const env = makeEnv({ script: [new Promise(() => {})] });
+  const view = env.HM.workOrders.view;
+  same(view(success(clone())), 'list', 'ok with rows');
+  same(view(success({ work_orders: [] })), 'empty', 'ok with no rows');
+  same(view(success({})), 'error', 'malformed body');
+  same(view(success(null)), 'error', 'no body');
+  for (const code of ['NETWORK_ERROR', 'BAD_RESPONSE', 'INTERNAL_ERROR', 'INVALID_JSON', 'SOMETHING_NEW', '']) {
+    same(view(failure(code, 500)), 'error', 'code ' + JSON.stringify(code));
+  }
+  for (const status of [401, 403, 500, 0]) {
+    same(view(failure('UNAUTHENTICATED', status)), 'redirect', 'UNAUTHENTICATED with status ' + status);
+  }
+  same(view(failure('NETWORK_ERROR', 401)), 'error', 'status 401 with another code is not a redirect');
+  same(view({ ok: false, status: 401, data: null, error: null }), 'error', 'no error object');
+  same(view(null), 'error', 'null result');
+  same(view(undefined), 'error', 'undefined result');
+  same(view({ ok: false, error: { code: 5 } }), 'error', 'non-string code');
+});
+
+test('formatDate converts UTC to local time (Europe/Madrid probe) and never throws', () => {
+  const env = makeEnv({ script: [new Promise(() => {})] });
+  const fmt = env.HM.workOrders.formatDate;
+  const p = (n) => (n < 10 ? '0' + n : String(n));
+  const local = (iso) => {
+    const d = new Date(iso);
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  };
+  const honoured = new Date('2026-07-01T10:00:00Z').getTimezoneOffset() === -120;
+  if (honoured) {
+    same(fmt('2026-07-01T10:00:00Z'), '01/07/2026 12:00', 'summer');
+    same(fmt('2026-01-15T10:00:00Z'), '15/01/2026 11:00', 'winter');
+    same(fmt('2026-12-31T23:30:00Z'), '01/01/2027 00:30', 'midnight rollover');
+  } else {
+    same(fmt('2026-07-01T10:00:00Z'), local('2026-07-01T10:00:00Z'), 'summer (TZ not honoured, local getters)');
+    same(fmt('2026-12-31T23:30:00Z'), local('2026-12-31T23:30:00Z'), 'rollover (TZ not honoured, local getters)');
+  }
+  for (const bad of ['', 'x', '2026-07-01', '2026-07-01 10:00:00', '2026-07-01T10:00:00', '2026-07-01T10:00:00+02:00', '2026-13-45T25:61:61Z', '2026-02-30T10:00:00Z', null, undefined, 5, {}, []]) {
+    same(fmt(bad), '—', 'invalid input ' + JSON.stringify(bad));
+  }
+});
+
+test('fullName trims', () => {
+  const env = makeEnv({ script: [new Promise(() => {})] });
+  same(env.HM.workOrders.fullName('Luis', 'Fake Dos'), 'Luis Fake Dos', 'both');
+  same(env.HM.workOrders.fullName('Eva', ''), 'Eva', 'no last names');
+});
+
+test('loading first, then one card and one row per item in the API order with the cell content', async () => {
+  const d = deferred();
+  const env = makeEnv({ script: [d] });
+  same(shown(env), LOADING, 'before the promise resolves');
+  same(env.calls.length, 1, 'one request at load');
+  same(env.calls[0].endpoint, 'get-work-orders', 'endpoint');
+  same(env.calls[0].body, {}, 'body');
+  d.resolve(success(clone()));
+  await flush();
+  same(shown(env), LIST, 'after success');
+  const cards = env.el('list-cards').children;
+  const rows = env.el('list-rows').children;
+  same(cards.length, 6, 'cards');
+  same(rows.length, 6, 'rows');
+  same(cards.map((c) => c.getAttribute('data-work-order-id')), ['9', '8', '7', '6', '5', '4'], 'card order');
+  same(rows.map((r) => r.getAttribute('data-work-order-id')), ['9', '8', '7', '6', '5', '4'], 'row order');
+  same(env.el('list-count').textContent, '6', 'count text');
+  same(env.el('list-count').getAttribute('aria-label'), '6 partes', 'count aria-label');
+
+  const card = cards[0];
+  const cardText = textOf(card);
+  for (const part of ['#9', '01/07/2026 12:00', 'Alta', 'Pendiente', 'Ubicación', 'Habitación 109', 'Tipo', 'Fontanería / Grifería / Fuga9', 'Técnico', 'Sin asignar']) {
+    ok(cardText.includes(part), 'card 9 lacks ' + part);
+  }
+  ok(textOf(cards[1]).includes('Luis Fake Dos'), 'card 8 assignee');
+  ok(textOf(cards[2]).includes('Eva') && !textOf(cards[2]).includes('Sin asignar'), 'card 7 assignee without last names');
+
+  const row = rows[0];
+  same(row.children.length, 8, 'eight cells');
+  same(row.children.map((td) => td.tagName), Array(8).fill('TD'), 'cells are td');
+  same(textOf(row.children[0]), '#9', 'Parte');
+  same(textOf(row.children[1]), '01/07/2026 12:00', 'Fecha');
+  same(textOf(row.children[2]), 'Alta', 'Prioridad');
+  same(textOf(row.children[3]), 'Habitación 109', 'Ubicación');
+  same(textOf(row.children[4]), 'Fontanería / Grifería / Fuga9', 'Tipo');
+  same(textOf(row.children[5]), 'Sin asignar', 'Técnico');
+  same(textOf(row.children[6]), 'Pendiente', 'Estado');
+  same(textOf(rows[1].children[5]), 'Luis Fake Dos', 'Técnico assigned');
+
+  for (const r of rows) {
+    const tags = findAll(r, (n) => hasClass(n, 'hm-tag'));
+    same(tags.length, 2, 'two tags per row');
+    ok(tags.every((t) => hasClass(t, 'w3-tag') && hasClass(t, 'w3-round') && t.hasAttribute('data-code')), 'tag classes and data-code');
+  }
+  const tags0 = findAll(rows[0], (n) => hasClass(n, 'hm-tag'));
+  same(tags0.map((t) => t.getAttribute('data-code') + ':' + t.textContent), ['HIGH:Alta', 'PENDING:Pendiente'], 'priority tag then status tag');
+  const unknown = findAll(rows[5], (n) => hasClass(n, 'hm-tag'));
+  same(unknown.map((t) => t.getAttribute('data-code') + ':' + t.textContent), ['URGENT:Urgente', 'ON_HOLD:En espera'], 'unknown codes keep the API names');
+  const unassigned = findAll(rows[0], (n) => hasClass(n, 'hm-unassigned'));
+  same(unassigned.length, 1, 'unassigned marked');
+  same(findAll(rows[1], (n) => hasClass(n, 'hm-unassigned')).length, 0, 'assigned not marked');
+  clean(env, 'render');
+});
+
+test('a reversed response keeps the order it was given', async () => {
+  const data = clone();
+  data.work_orders.reverse();
+  const env = makeEnv({ script: [success(data)] });
+  await flush();
+  same(env.el('list-rows').children.map((r) => r.getAttribute('data-work-order-id')), ['4', '5', '6', '7', '8', '9'], 'rows as given');
+  same(env.el('list-cards').children.map((r) => r.getAttribute('data-work-order-id')), ['4', '5', '6', '7', '8', '9'], 'cards as given');
+});
+
+test('a one-item list shows count 1', async () => {
+  const env = makeEnv({ script: [success({ work_orders: [REAL.work_orders[0]] })] });
+  await flush();
+  same(shown(env), LIST, 'one item');
+  same(env.el('list-count').textContent, '1', 'count 1');
+});
+
+test('empty list shows the empty state, no badge', async () => {
+  const env = makeEnv({ script: [success({ work_orders: [] })] });
+  await flush();
+  same(shown(env), EMPTY, 'empty');
+  same(env.el('list-cards').children.length, 0, 'no cards');
+  same(env.el('list-rows').children.length, 0, 'no rows');
+});
+
+test('every failure shows the error panel with no server text', async () => {
+  for (const code of ['NETWORK_ERROR', 'BAD_RESPONSE', 'INTERNAL_ERROR', 'INVALID_JSON', 'WHATEVER']) {
+    const message = 'SECRET-SERVER-TEXT ' + code;
+    const env = makeEnv({ script: [failure(code, 500, message)] });
+    await flush();
+    same(shown(env), ERROR, 'error state for ' + code);
+    ok(!env.texts.some((t) => t.includes(message) || t.includes(code)), 'server text or code reached the DOM for ' + code);
+    clean(env, 'error ' + code);
+  }
+  const malformed = makeEnv({ script: [success({ work_orders: [{ id: 'x' }] })] });
+  await flush();
+  same(shown(malformed), ERROR, 'malformed ok body is an error');
+  same(malformed.el('list-rows').children.length, 0, 'a malformed body renders no row');
+});
+
+test('a rejected promise and a synchronous throw are the error state', async () => {
+  const d = deferred();
+  const env = makeEnv({ script: [d] });
+  d.reject(new Error('boom'));
+  await flush();
+  same(shown(env), ERROR, 'rejected');
+  ok(!env.texts.some((t) => t.includes('boom')), 'rejection text reached the DOM');
+  const env2 = makeEnv({ script: [() => { throw new Error('sync boom'); }] });
+  await flush();
+  same(shown(env2), ERROR, 'sync throw');
+});
+
+test('UNAUTHENTICATED keeps the loading state', async () => {
+  const env = makeEnv({ script: [failure('UNAUTHENTICATED', 401)] });
+  await flush();
+  same(shown(env), LOADING, 'redirect state');
+  same(env.calls.length, 1, 'no extra request');
+});
+
+test('Reintentar returns to loading, repeats once per press, recovers and clears the panel', async () => {
+  const second = deferred();
+  const env = makeEnv({ script: [failure('NETWORK_ERROR', 0), second, success({ work_orders: [] })] });
+  await flush();
+  same(shown(env), ERROR, 'failed first');
+  const retry = env.el('list-retry');
+  retry.fire('click');
+  same(shown(env), LOADING, 'retry shows loading at once');
+  same(env.calls.length, 2, 'one more request');
+  same(env.calls[1].endpoint, 'get-work-orders', 'retry endpoint');
+  retry.fire('click');
+  retry.fire('click');
+  same(env.calls.length, 2, 'clicks while pending send nothing');
+  second.resolve(success(clone()));
+  await flush();
+  same(shown(env), LIST, 'success removes the panel');
+  same(env.el('list-rows').children.length, 6, 'rows after recovery');
+  same(env.calls.length, 2, 'no further request');
+});
+
+test('a second load replaces the rows instead of appending, and a failure then empty clears them', async () => {
+  const next = clone();
+  next.work_orders = next.work_orders.slice(0, 2);
+  const env = makeEnv({ script: [success(clone()), success(next), success({ work_orders: [] })] });
+  await flush();
+  env.HM.workOrders.load();
+  await flush();
+  same(env.el('list-rows').children.length, 2, 'two rows');
+  same(env.el('list-cards').children.length, 2, 'two cards');
+  same(env.el('list-count').textContent, '2', 'fresh count');
+  env.HM.workOrders.load();
+  await flush();
+  same(shown(env), EMPTY, 'empty after a list');
+  same(env.el('list-rows').children.length, 0, 'rows cleared');
+});
+
+test('API text appears only as text: markup in names is never parsed', async () => {
+  const evil = '<img src=x onerror=alert(1)>';
+  const data = { work_orders: [item(1, '2026-01-01T00:00:00Z', 'PENDING', evil, 'HIGH', '"><script>x</script>', { id: 1, first_name: evil, last_names: evil },
+    { location: { name: evil }, level1_typology: { name: evil } })] };
+  const env = makeEnv({ script: [success(data)] });
+  await flush();
+  const row = env.el('list-rows').children[0];
+  ok(textOf(row).includes(evil), 'name kept verbatim as text');
+  ok(env.texts.includes(evil), 'set through textContent');
+  same(findAll(row, (n) => n.tagName === 'IMG' || n.tagName === 'SCRIPT').length, 0, 'no element created from API text');
+});
+
+test('Ver, Nuevo parte and the FAB are inert', async () => {
+  const env = makeEnv({ script: [success(clone())] });
+  await flush();
+  const isView = (n) => n.getAttribute('data-action') === 'view-work-order';
+  const buttons = findAll(env.el('list-cards'), isView).concat(findAll(env.el('list-rows'), isView));
+  same(buttons.length, 12, 'one Ver button per card and per row');
+  for (const b of buttons) {
+    same(b.tagName, 'BUTTON', 'Ver is a button');
+    same(b.getAttribute('type'), 'button', 'Ver type');
+    ok(/^Ver parte #\d+$/.test(b.getAttribute('aria-label')), 'Ver aria-label');
+    ok(/^\d+$/.test(b.getAttribute('data-work-order-id')), 'Ver data-work-order-id');
+    same(b.listenerCount(), 0, 'Ver has no listener');
+    ok(!b.hasAttribute('disabled') && !b.hasAttribute('href'), 'Ver not disabled, no href');
+  }
+  for (const id of ['hm-new-work-order', 'list-empty-new', 'hm-fab-ai']) {
+    same(env.el(id).listenerCount(), 0, id + ' has no listener');
+    env.el(id).fire('click');
+  }
+  for (const b of buttons) {
+    b.fire('click');
+  }
+  same(env.calls.length, 1, 'no API call from any click');
+  same(env.replaced, [], 'no navigation from any click');
+  same(env.el('list-retry').listenerCount(), 1, 'only Reintentar has a listener');
+  ok(env.created.every((n) => n.listenerCount() === 0), 'no created element has a listener');
+});
+
+test('no storage, cookie, console, direct fetch or other endpoint at any point', async () => {
+  const env = makeEnv({ script: [failure('INTERNAL_ERROR', 500), success(clone())] });
+  await flush();
+  env.el('list-retry').fire('click');
+  await flush();
+  clean(env, 'whole flow');
+  same(env.calls.map((c) => c.endpoint), ['get-work-orders', 'get-work-orders'], 'only the list endpoint');
+  same(env.replaced, [], 'no navigation from work-orders.js');
+});
+
+test('without the list markup the script only exposes the pure helpers', () => {
+  const env = makeEnv({ skipLoad: true });
+  env.ctx.document.getElementById = () => null;
+  env.run();
+  for (const name of ['parse', 'view', 'formatDate', 'fullName']) {
+    ok(typeof env.HM.workOrders[name] === 'function', name + ' exposed');
+  }
+  same(env.calls.length, 0, 'no request without the markup');
+});
+
+(async () => {
+  for (const [name, fn] of tests) {
+    try {
+      await fn();
+    } catch (e) {
+      console.log('FAIL ' + name + ': ' + (e && e.message ? e.message : e));
+      process.exit(1);
+    }
+  }
+  console.log('OK ' + assertions);
+  process.exit(0);
+})();

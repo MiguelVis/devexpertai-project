@@ -113,4 +113,13 @@ return [
         assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'dashboard harness output: ' . $detail);
         assert_true((int) $m[1] >= 40, 'dashboard harness ran only ' . $m[1] . ' assertions.');
     },
+
+    'work-orders.js harness passes (parse/view/formatDate tables, rows in API order, local time, states, inert buttons, text only)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/work_orders_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'work orders harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'work orders harness output: ' . $detail);
+        assert_true((int) $m[1] >= 50, 'work orders harness ran only ' . $m[1] . ' assertions.');
+    },
 ];

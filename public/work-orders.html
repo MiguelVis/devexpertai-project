@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="assets/css/icons.css">
   <link rel="stylesheet" href="assets/css/app.css">
   <script src="assets/js/shell.js" defer></script>
+  <script src="assets/js/work-orders.js" defer></script>
 </head>
 <body data-app="hotel-maintenance" data-page="work-orders">
   <!-- hm-shell:start -->
@@ -59,11 +60,58 @@
     </header>
   <!-- hm-shell:end -->
     <main id="hm-content" class="hm-content">
-      <h1>Partes de trabajo</h1>
+      <h1>Partes</h1>
       <noscript>
         <div class="w3-panel hm-panel hm-panel-danger">Activa JavaScript para usar la aplicación.</div>
       </noscript>
-      <p class="hm-muted">La lista de partes de trabajo estará disponible próximamente.</p>
+      <div class="hm-list-toolbar">
+        <span id="list-count" class="hm-count" hidden></span>
+        <button type="button" id="hm-new-work-order" class="hm-button-primary" data-action="new-manual">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          <span>Nuevo parte</span>
+        </button>
+      </div>
+      <div id="list-loading" class="hm-state" role="status">
+        <span class="hm-spinner" aria-hidden="true"></span>
+        <span>Cargando…</span>
+      </div>
+      <div id="list-error" class="w3-panel hm-panel hm-panel-danger" role="alert" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>No se pudieron cargar los datos.</span>
+        <button type="button" id="list-retry" class="w3-button w3-white w3-border w3-round hm-retry">Reintentar</button>
+      </div>
+      <div id="list-empty" class="hm-empty" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">assignment</span>
+        <p>Todavía no hay partes de trabajo.</p>
+        <button type="button" id="list-empty-new" class="hm-button-primary" data-action="new-manual">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          <span>Nuevo parte</span>
+        </button>
+      </div>
+      <div id="list-content" hidden>
+        <ul id="list-cards" class="hm-wo-cards"></ul>
+        <div class="hm-wo-table-wrap">
+          <table class="hm-wo-table">
+            <thead>
+              <tr>
+                <th scope="col">Parte</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Prioridad</th>
+                <th scope="col">Ubicación</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Técnico</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="list-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <button type="button" id="hm-fab-ai" class="hm-fab" data-action="new-ai">
+        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+        <span>Nuevo con IA</span>
+      </button>
     </main>
   </div>
 </body>
