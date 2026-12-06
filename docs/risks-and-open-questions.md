@@ -6,12 +6,14 @@ None. Discovery is sufficient to plan the MVP slice. The first research task bel
 
 ## Implementation-Time Questions
 
-- **Editable fields:** which work order fields can a manual edit change? *Initial stance:* everything except creator, created at and description.
 - **Anonymizing read results:** do the read tools need to anonymize private data (e.g. people's names) before results reach an LLM provider or an external MCP client? *Initial stance (user, 2026-12-01):* decide later. The PoC tools return only the fields they need, and every result passes through `ToolRegistry::call()`, where a filter can be added. Since 2026-12-03 the MCP-only work-order tools return free-text descriptions and people's names as is, so this question matters as soon as real data reaches Claude Code / Claude Desktop ([ADR 0002](adr/0002-in-process-read-tools-shared-with-mcp.md)).
 - **Seed data:** resolved 2026-11-30. The user provided the typology tree, locations and technicians in `docs/seed-data.md`; technician passwords are individual and live only in `config/config.php`.
 
 ## Resolved
 
+- **Back-move from En resolución** (user decision 2026-12-06): not allowed. From `SOLVING` the only moves are `SOLVED` or `CANCELLED`, as in the lifecycle diagram; a technician who started the wrong order cancels it. `docs/domain-model.md` Edge Cases updated to match.
+- **Direct Pendiente to En resolución** (user decision 2026-12-06): not in one call. The order goes through Asignado (assign, then change status), as in the diagram; the history shows both steps.
+- **Editable fields** (decided in `api-update-work-order`): a manual edit changes `location_id`, `level3_typology_id`, `priority`, `assignee_user_id` and `status`; creator, `created_at`, `description` and `id` are not editable (their keys are ignored). Closed orders (Resuelto, Cancelado) are not editable at all.
 - **Token lifetime** (decided in `api-login`): 8 hours from `config auth.token_ttl_hours`, no refresh, no sliding expiry. Logging in again issues a new token; earlier tokens stay valid until they expire. Expiry is stored in UTC.
 - **Test tooling** (decided in `bootstrap-project-skeleton`): plain PHP test scripts run by `php tests/run.php`. PHPUnit is not approved.
 - **`Authorization` header under XAMPP mod_php** (from `api-token-guard`): **works.** Checked 2026-12-03 after PR #22 in the main checkout (`poc-mvp` @ 0afd72d, database `hotel_maintenance`): through `http://localhost/devexpertai/api/`, `login` 200 with a token; `get-location-types` with `Authorization: Bearer <token>` 200 (3 types); `get-locations` 200 (67); without the header 401 `UNAUTHENTICATED`; unknown token 401; GET 405. The `public/api/.htaccess` pass-through is enough; no `CGIPassAuth` needed.

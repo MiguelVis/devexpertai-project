@@ -713,12 +713,17 @@
     "depends_on": [
       "api-get-work-order"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests: assign→Asignado, unassign→Pendiente, En resolución requires assignee, Resuelto only from En resolución, Cancelado from any open status, closed orders not editable, history written on each change"
     ],
-    "evidence": [],
-    "notes": "Post-MVP-slice. Initial stance: creator, created at and description are not editable (open question)."
+    "evidence": [
+      "Implementer 2026-12-06: ./init.sh exit 0 (116 files 0 errors; 392 tests 0 failures; == Gate passed ==; 0 SKIP). php tests/run.php update_work_order: 21 tests 0 failures; php tests/run.php api: 197 tests 0 failures. New tests/api/update_work_order_test.php covers spec scenarios 1-15 (36-case lifecycle table, shape table with connect counter 0, existence table, 404/409/422, no-op, ignored keys, response equals WorkOrderCatalog::workOrder(), atomic rollback with a failing history insert, row lock with innodb_lock_wait_timeout=1 incl. a no-op request, sequential replays, lazy route, 401/405/400/404, php -S flow with 4 ordered history entries, source scan).",
+      "Negative checks (temporary, files restored sha1-identical): route unwrapped -> 6 failing (protected/lazy route, 401 table, history user, ignored keys, live 401, HTTP flow); actor from body -> 2 (source scan, ignored keys); FOR UPDATE removed -> 2 (source scan, lock test via a no-op request that only the locking SELECT can block); commit before history -> 1 (atomic test); closed check removed -> 3 (scenarios 4, 6, 15); PENDING->SOLVING allowed -> 2 (lifecycle table, scenario 3); assignee invariant skipped -> 2 (lifecycle table, scenario 3); history written without status change -> 3 (scenarios 7, 10/11, 13); case-insensitive code match -> 3 (source scan, existence table, HTTP flow); priority not reset on L3 change -> 1 (scenario 7).",
+      "Smoke on 127.0.0.1:8129, database hm_api_update_work_order only (no LLM, random in-memory passwords): login 200; create 200 PENDING; assign 200 ASSIGNED; start 200 SOLVING; solve 200 SOLVED (4 history entries, user 3 each, verified with the mysql client); update on the closed order 409 WORK_ORDER_CLOSED; PENDING + SOLVING 409 INVALID_STATUS_TRANSITION; status `pending` 422 (fields: status); unknown id 404 WORK_ORDER_NOT_FOUND; no token 401 UNAUTHENTICATED; GET 405. Server stopped, port 8129 free, schema re-applied afterwards (baseline). No secret read or printed.",
+      "Independent validator 2026-12-06: accept. ./init.sh exit 0 (392 tests, 0 failures); update_work_order 21/0, api 197/0, no SKIP (DB hm_api_update_work_order). Code/diff review: lifecycle exactly per docs/domain-model.md; FOR UPDATE row lock before the status read; UPDATE + history (token user, UTC_TIMESTAMP) in one transaction with rollback; response = WorkOrderCatalog::workOrder(); 400 only INVALID_JSON, two-phase 422, 404, 409 WORK_ORDER_CLOSED / INVALID_STATUS_TRANSITION documented; writes only in src/WorkOrder; no MCP/UI/LLM change. Independent smoke on 127.0.0.1:8129: full lifecycle table incl. SOLVING back-moves 409, SOLVING unassign 409, closed no-op 409, 422 fields, 404, 400/401/405, ignored keys left creator/created_at/description intact, L3 change reset priority; three updates queued behind a held row lock serialized with history PENDING,ASSIGNED,CANCELLED. Implementer negative checks not rerun (code edits not permitted to the validator)."
+    ],
+    "notes": "Post-MVP-slice. Editable fields decided: location, L3, priority, assignee, status; creator, created at, description, id are not editable (keys ignored). Lifecycle strictly per docs/domain-model.md; 409 WORK_ORDER_CLOSED / INVALID_STATUS_TRANSITION for state conflicts, 422 for bad data. Open questions in docs/risks-and-open-questions.md: back-move from En resolución, direct Pendiente to En resolución. ui-edit-work-order should offer only the valid next statuses (see ARCHITECTURE.md API Update work order)."
   },
   {
     "id": "ui-edit-work-order",

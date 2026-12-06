@@ -108,7 +108,7 @@ $runPhp = static function (string $code): string {
 };
 
 $tests = [
-    'Scenario 4: routes are exactly the twelve of routes.php; every one but login protected; requiring routes.php loads nothing' => function () use ($runPhp): void {
+    'Scenario 4: routes are exactly the thirteen of routes.php; every one but login protected; requiring routes.php loads nothing' => function () use ($runPhp): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -125,7 +125,7 @@ $tests = [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
                     'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
-                    'get-work-order' => true, 'get-work-orders-summary' => true,
+                    'get-work-order' => true, 'get-work-orders-summary' => true, 'update-work-order' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,

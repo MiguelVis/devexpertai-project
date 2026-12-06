@@ -134,7 +134,7 @@ $validBody = static function (array $overrides = []): array {
 $json = static fn (array $body): string => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
 
 $tests = [
-    'Scenario 8: routes are exactly the twelve, all but login protected; requiring routes.php loads no config, DB, guard or handler' => function () use ($runPhp): void {
+    'Scenario 8: routes are exactly the thirteen, all but login protected; requiring routes.php loads no config, DB, guard or handler' => function () use ($runPhp): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -152,7 +152,7 @@ $tests = [
                     'login' => false, 'get-location-types' => true, 'get-locations' => true,
                     'get-level-1-typologies' => true, 'get-level-2-typologies' => true, 'get-level-3-typologies' => true,
                     'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
-                    'get-work-order' => true, 'get-work-orders-summary' => true,
+                    'get-work-order' => true, 'get-work-orders-summary' => true, 'update-work-order' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,
@@ -297,7 +297,7 @@ $tests = [
 
     'source scan: src/WorkOrder resolves codes by DB lookup, uses one UTC_TIMESTAMP and a transaction, no names, ids, defaults or I/O' => function (): void {
         $files = glob(APP_ROOT . '/src/WorkOrder/*.php') ?: [];
-        assert_same(['CreateWorkOrderHandler.php'], array_map('basename', $files), 'src/WorkOrder files:');
+        assert_same(['CreateWorkOrderHandler.php', 'UpdateWorkOrderHandler.php', 'WorkOrderLifecycle.php'], array_map('basename', $files), 'src/WorkOrder files:');
         $code = (string) file_get_contents(APP_ROOT . '/src/WorkOrder/CreateWorkOrderHandler.php');
         assert_contains("'SELECT id, code, name FROM priorities WHERE code = ?'", $code, 'priority lookup:');
         assert_contains("'SELECT id, code, name FROM statuses WHERE code = ?'", $code, 'status lookup:');
