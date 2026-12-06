@@ -584,8 +584,28 @@
 - Status: `accepted`. Manual browser checks 1-7 above remain PENDING for the user.
 - Manual browser checks at 360px and 1200px under `php -S` (user, 2026-12-06): all six passed (evidence in `feature_list.json`). Remaining: the same checks under XAMPP at `http://localhost/devexpertai/` after merge.
 
+### api-get-work-orders-summary (implementer, 2026-12-06)
+
+- Contract: `docs/specs/api-get-work-orders-summary.md` (priority order HIGH, MEDIUM, LOW confirmed). Worktree branch `feature/api-get-work-orders-summary`, database `hm_api_get_work_orders_summary`, smoke port 8112. Baseline `./init.sh`: 342 tests, 0 failures.
+- Implemented: `WorkOrderCatalog::summary()` with the constants `STATUS_COUNTS` and `OPEN_PRIORITY_COUNTS` (two constant `$pdo->query()` calls on one connection, LEFT JOIN from `statuses` / `priorities` so zeros are kept, `COUNT(w.id)` / `COUNT(o.id)`, openness only via `s.is_closed = 0`, `ORDER BY s.sort_order ASC` / `ORDER BY p.sort_order DESC`), a private `countEntry()` mapper (`code`, `name`, `(int) count`), and the class docblock. Existing members and SQL constants untouched (the diff is additions only). Route `get-work-orders-summary` in `src/Api/routes.php`, wrapped in `ProtectedEndpoint`, body ignored.
+- Tests: new `tests/api/work_order_summary_test.php` (14 tests: route set / lazy loading, source check, 401 table, Router errors incl. 400 before 401, 500, lazy `fromConfig`; live Scenarios 1-7; HTTP run over `php -S`, which re-applies the schema). Narrow updates: `'get-work-orders-summary'` added after `'get-work-order'` in the route lists of 9 test files (labels "ten"/"eleven" become "twelve"; the detail label "get-work-order last and protected" becomes "get-work-order protected" because it is no longer last), and in `work_order_list_test.php` the `->query(` count goes 1 -> 3 and `ORDER BY` 2 -> 4.
+- Verification: `./init.sh` exit 0 -> 111 files, 0 errors; 356 tests, 0 failures; `== Gate passed ==`; no SKIP. Focused: `work_order_summary` 14/0, `work_order_list` 15/0, `work_order_detail` 17/0, `work_order_tools` 10/0, `api` 175/0. Negative checks (a)-(f) from the spec each failed at least one test, and the files were restored sha256-identical (details in `feature_list.json`). Check (d) (literal codes) fails only the source check, as expected, because it behaves the same.
+- Manual smoke (`php -S 127.0.0.1:8112 -t public`, seeded with random in-memory passwords): login 200; summary all zeros (exact contract body); two creates (ASSIGNED/HIGH, PENDING/LOW); summary PENDING 1, ASSIGNED 1, open HIGH 1, MEDIUM 0, LOW 1; ignored body keys gave the same 200; `[1]` without a token 400; no token 401; GET 405. Schema re-applied afterwards (empty).
+- Docs: `ARCHITECTURE.md` (Directory Layout `Catalog/` line, new "Work order summary" API bullet, Verification bullet, the detail-tests bullet no longer says "eleven"). `CONSTRAINTS.md`, `AGENTS.md`, `docs/technical-discovery.md`: no change needed.
+- Deviations: none from the contract. The source check also rejects `is_closed = 1`, `is_closed = ?` and `priority_id = <digit>`.
+- Final state: no secret printed, logged or committed; no LLM call; nothing committed. The smoke dev server on 8112 was this session's background task. `taskkill` needed approval, so the harness stops the server when the session ends (see the final report). Scratch scripts removed.
+- Status: `passing`, ready for independent validation.
+
+### api-get-work-orders-summary (validator, 2026-12-06)
+
+- Verdict: accept, by the independent validator. `./init.sh` re-run: 111 files, 0 errors; 356 tests, 0 failures; no SKIP (`hm_api_get_work_orders_summary`). Focused: `work_order_summary` 14/0, `work_order_list` 15/0, `work_order_detail` 17/0, `work_order_tools` 10/0, `api` 175/0.
+- Independent sabotage checks (restored sha256-identical): INNER JOIN 5 failures, `is_closed` removed 4, inverted 5, status order DESC 6, route unprotected 4, extra key 4, string count 5. Live probe: flipping `statuses.is_closed` changes `open_by_priority`; names come from the DB.
+- HTTP smoke on 127.0.0.1:8112: all-zero body exact; counts after two creates correct; `[1]`/`null`/`{bad` 400 before 401; 401; GET 405; near-miss 404. Schema re-applied (empty).
+- Low notes (not blocking): the test title in `tests/api/router_test.php` still lists routes ending at `get-work-order`; the `(int)` cast is defensive on mysqlnd.
+- Status: `accepted`.
+
 ### Session 014 (ui-app-shell under XAMPP)
 
 - Date: 2026-12-06
 - After PR #46: the user checked the shell at `http://localhost/devexpertai/` at 360px and 1200px (menu, links, top bar): passed. All `ui-app-shell` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
-- Published: `api-get-work-orders-summary` (PR #48). Next: `ui-dashboard` once #48 is merged.
+- `api-get-work-orders-summary` merged (PR #48). Next: `ui-dashboard` (both dependencies accepted).
