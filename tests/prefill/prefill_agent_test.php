@@ -320,6 +320,32 @@ $tests = [
         ], $result->trace->toolCalls);
     },
 
+    'mcp-work-order-tools Scenario 5: an agent on ToolRegistry::all() offers only the catalog tools; list_work_orders / get_work_order get the fixed Unknown tool result; no connection' => function (): void {
+        $counter = new ArrayObject(['connects' => 0]);
+        $registry = ToolRegistry::all(static function () use ($counter): PDO {
+            $counter['connects']++;
+            throw new RuntimeException('connect must not be called');
+        });
+        $provider = new PrefillAgentTestProvider([
+            pfag_tool_use('toolu_w', 'list_work_orders', '{"priority":"HIGH"}'),
+            pfag_tool_use('toolu_g', 'get_work_order', '{"id":1}'),
+            pfag_final(PFAG_ANSWER),
+        ]);
+        $result = (new PrefillAgent($provider, $registry))->run('Gotea el grifo', pfag_creator());
+        assert_same(3, count($provider->calls), 'requests:');
+        foreach ($provider->calls as $i => $call) {
+            assert_same(
+                ['list_locations', 'list_typologies', 'list_assignable_users'],
+                array_map(static fn (LlmToolDefinition $t): string => $t->name, $call['tools']),
+                "request {$i} offers only the catalog tools:"
+            );
+        }
+        assert_same([['type' => 'tool_result', 'tool_use_id' => 'toolu_w', 'content' => PFAG_UNKNOWN_TOOL, 'is_error' => true]], $provider->calls[1]['messages'][2]->content, 'list_work_orders result:');
+        assert_same([['type' => 'tool_result', 'tool_use_id' => 'toolu_g', 'content' => PFAG_UNKNOWN_TOOL, 'is_error' => true]], $provider->calls[2]['messages'][4]->content, 'get_work_order result:');
+        assert_same(0, $counter['connects'], 'no connection:');
+        assert_same(4, $result->answer->locationId, 'the run ends with the answer:');
+    },
+
     'Scenario 4: iteration cap: exactly maxRequests requests (default 6, and 2); last tools not run; iteration_limit with trace' => function (): void {
         foreach ([[null, 6], [2, 2], [1, 1]] as [$cap, $expected]) {
             $queue = [];

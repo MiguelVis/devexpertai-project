@@ -168,7 +168,9 @@ $tests = [
         assert_same(0, $counter['connects'], 'no connection:');
     },
 
-    'Scenario 1 (fresh process): fromDefaultConfig() + listTools() + tools/list load neither config nor Connection' => function () use ($runPhp, $toolNames): void {
+    'Scenario 1 (fresh process): fromDefaultConfig() + listTools() + tools/list load neither config nor Connection' => function () use ($runPhp): void {
+        // fromDefaultConfig() is ToolRegistry::all() since mcp-work-order-tools: the catalog tools plus the work-order tools.
+        $toolNames = ['list_locations', 'list_typologies', 'list_assignable_users', 'list_work_orders', 'get_work_order'];
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = App\\Tools\\ToolRegistry::fromDefaultConfig();'
             . '$names = array_column($r->listTools(), "name");'

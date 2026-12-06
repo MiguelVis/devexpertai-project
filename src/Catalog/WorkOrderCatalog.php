@@ -6,17 +6,19 @@ namespace App\Catalog;
 
 use App\Db\Connection;
 use Closure;
+use InvalidArgumentException;
 use PDO;
 use RuntimeException;
 
 /**
- * Read-only work-order list and detail (features api-get-work-orders and api-get-work-order,
- * ADR 0002 section 3 and its 2026-12-03 amendment). workOrder() reads one work order with its
- * status history for the endpoint get-work-order and, later, the get_work_order read tool.
+ * Read-only work-order list, page and detail (features api-get-work-orders, api-get-work-order and
+ * mcp-work-order-tools, ADR 0002 section 3 and its 2026-12-03 amendment). workOrder() reads one
+ * work order with its status history for the endpoint get-work-order and the get_work_order read
+ * tool.
  *
- * The single place that lists work orders. Used by the endpoint get-work-orders and, later, by the
- * list_work_orders read tool, which must reuse workOrders() and its item shape instead of writing
- * its own query. Every work order is listed, newest first (created_at, then id, both descending),
+ * The single place that lists work orders. workOrders() is used by the endpoint get-work-orders and
+ * workOrderPage() by the list_work_orders read tool; both share the columns, joins, order and item
+ * shape. workOrders() lists every work order, newest first (created_at, then id, both descending),
  * with status and priority as {code, name} from the lookup tables, the location with its type, the
  * L1/L2/L3 typology (L1 and L2 derived through the L3 parents), the creator and the assignee (null
  * when unassigned) as {id, first_name, last_names}, and the description verbatim. Only explicit
@@ -24,11 +26,10 @@ use RuntimeException;
  * returned as YYYY-MM-DDTHH:MM:SSZ with no time-zone conversion. SELECT only, no I/O, no logging,
  * no static state.
  *
- * Extension point (not built yet): mcp-work-order-tools will add a readonly WorkOrderListCriteria
- * (every argument optional; defaults mean no filter, no limit, offset 0), take it as an optional
- * argument of workOrders() and add countWorkOrders() over the same joins and WHERE for the total.
- * Filters become bound placeholders ANDed into the WHERE slot between SELECT_FROM and ORDER_BY,
- * and the limit/offset follow ORDER_BY. The endpoint call workOrders() keeps working unchanged.
+ * workOrderPage() (mcp-work-order-tools) takes a WorkOrderListCriteria (every filter optional) plus
+ * a limit and offset: the set filters become bound placeholders ANDed into a WHERE between the
+ * joins and ORDER_BY, a COUNT over the same joins and WHERE gives the total, and LIMIT/OFFSET
+ * follow ORDER_BY. The SQL of workOrders() and workOrder() is unchanged.
  */
 final class WorkOrderCatalog
 {
@@ -43,7 +44,10 @@ final class WorkOrderCatalog
         . ' t3.id AS level3_id, t3.name AS level3_name,'
         . ' c.id AS creator_id, c.first_name AS creator_first_name, c.last_names AS creator_last_names,'
         . ' a.id AS assignee_id, a.first_name AS assignee_first_name, a.last_names AS assignee_last_names'
-        . ' FROM work_orders w'
+        . self::FROM_JOINS;
+
+    /** Joins of every work-order read (list, detail, page and its count); a WHERE clause may follow it. */
+    private const FROM_JOINS = ' FROM work_orders w'
         . ' JOIN statuses s ON s.id = w.status_id'
         . ' JOIN priorities p ON p.id = w.priority_id'
         . ' JOIN locations l ON l.id = w.location_id'
@@ -129,6 +133,76 @@ final class WorkOrderCatalog
             $entries[] = self::historyEntry($entry);
         }
         return self::item($row) + ['status_history' => $entries];
+    }
+
+    /**
+     * One page of the work orders matching $criteria, newest first, and the number of matches.
+     *
+     * Items are the workOrders() items. total counts every match, ignoring $limit and $offset. The
+     * count and the page are two statements without a transaction: a work order saved between
+     * them may make total differ by one (accepted for the PoC).
+     *
+     * @return array{work_orders: list<array<string, mixed>>, total: int}
+     */
+    public function workOrderPage(WorkOrderListCriteria $criteria, int $limit, int $offset): array
+    {
+        if ($limit < 1) {
+            throw new InvalidArgumentException('limit must be >= 1.');
+        }
+        if ($offset < 0) {
+            throw new InvalidArgumentException('offset must be >= 0.');
+        }
+
+        /** @var list<array{0: string, 1: int|string, 2: int}> $conditions [SQL, value, PDO type] */
+        $conditions = [];
+        foreach ([
+            ['s.code = ?', $criteria->statusCode, PDO::PARAM_STR],
+            ['p.code = ?', $criteria->priorityCode, PDO::PARAM_STR],
+            ['w.location_id = ?', $criteria->locationId, PDO::PARAM_INT],
+            ['l.location_type_id = ?', $criteria->locationTypeId, PDO::PARAM_INT],
+            ['t2.level1_typology_id = ?', $criteria->level1TypologyId, PDO::PARAM_INT],
+            ['t3.level2_typology_id = ?', $criteria->level2TypologyId, PDO::PARAM_INT],
+            ['w.level3_typology_id = ?', $criteria->level3TypologyId, PDO::PARAM_INT],
+            ['w.assignee_user_id = ?', $criteria->assigneeUserId, PDO::PARAM_INT],
+            ['w.creator_user_id = ?', $criteria->creatorUserId, PDO::PARAM_INT],
+            ['w.created_at >= ?', $criteria->createdFrom, PDO::PARAM_STR],
+            ['w.created_at <= ?', $criteria->createdTo, PDO::PARAM_STR],
+        ] as [$sql, $value, $type]) {
+            if ($value !== null) {
+                $conditions[] = [$sql, $value, $type];
+            }
+        }
+
+        $clauses = array_column($conditions, 0);
+        if ($criteria->openOnly) {
+            $clauses[] = 's.is_closed = 0';
+        }
+        $where = $clauses === [] ? '' : ' WHERE ' . implode(' AND ', $clauses);
+
+        $pdo = ($this->connect)();
+
+        $count = $pdo->prepare('SELECT COUNT(w.id) AS total' . self::FROM_JOINS . $where);
+        $position = 1;
+        foreach ($conditions as [, $value, $type]) {
+            $count->bindValue($position++, $value, $type);
+        }
+        $count->execute();
+        $total = (int) $count->fetchColumn();
+
+        $page = $pdo->prepare(self::SELECT_FROM . $where . self::ORDER_BY . ' LIMIT ? OFFSET ?');
+        $position = 1;
+        foreach ($conditions as [, $value, $type]) {
+            $page->bindValue($position++, $value, $type);
+        }
+        $page->bindValue($position++, $limit, PDO::PARAM_INT);
+        $page->bindValue($position, $offset, PDO::PARAM_INT);
+        $page->execute();
+        $items = [];
+        foreach ($page->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $items[] = self::item($row);
+        }
+
+        return ['work_orders' => $items, 'total' => $total];
     }
 
     /**

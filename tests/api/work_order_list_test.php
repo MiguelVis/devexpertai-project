@@ -196,7 +196,7 @@ $tests = [
         assert_same(2, preg_match_all('/\bORDER BY\b/', $code), 'two ORDER BY (list, status history):');
         assert_same(2, preg_match_all('/\bJOIN users\b/', $code) - preg_match_all('/\bLEFT JOIN users\b/', $code), 'two inner JOIN users (creator, history user):');
         assert_true(preg_match('/\bexec\s*\(/', $code) !== 1, 'no exec:');
-        assert_same(2, preg_match_all('/\bprepare\s*\(/', $code), 'exactly two prepare calls (detail, status history):');
+        assert_same(4, preg_match_all('/\bprepare\s*\(/', $code), 'exactly four prepare calls (detail, status history, page count, page select):');
         $patterns = ['/\bNOW\s*\(/i', '/CONVERT_TZ/i', '/DateTime/', '/\bdate\s*\(/', '/\bstrtotime\s*\(/', '/date_default_timezone/', '/\bgmdate\s*\(/', '/time_zone/i'];
         foreach ($patterns as $pattern) {
             assert_true(preg_match($pattern, $code) !== 1, "no match for {$pattern}:");

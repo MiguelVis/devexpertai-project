@@ -7,6 +7,7 @@ namespace App\Tools;
 use App\Catalog\LocationCatalog;
 use App\Catalog\TypologyCatalog;
 use App\Catalog\UserCatalog;
+use App\Catalog\WorkOrderCatalog;
 use App\Config;
 use App\Db\Connection;
 use App\Mcp\ToolProvider;
@@ -17,8 +18,10 @@ use PDO;
 /**
  * The read-only tools shared by AI Prefill (in-process) and the MCP server (ADR 0002).
  *
- * The tool list is fixed by the factories (private constructor): today the three catalog
- * tools, all offered to AI Prefill. Building the registry or listing its tools loads no config
+ * The tool list is fixed by the factories (private constructor): catalog() gives the three
+ * catalog tools, all offered to AI Prefill; all() (used by fromDefaultConfig(), so by the MCP
+ * server and the AI Prefill agent) adds the two work-order tools, which are for MCP clients only
+ * (prefillTools() leaves them out). Building the registry or listing its tools loads no config
  * and opens no connection; the connect closure runs only when a tool runs. No I/O, no queries,
  * no static state.
  */
@@ -54,11 +57,30 @@ final class ToolRegistry implements ToolProvider
     }
 
     /**
-     * catalog() with the app's config/config.php database, loaded lazily when a tool runs.
+     * Every read tool, in this order: the catalog tools list_locations, list_typologies and
+     * list_assignable_users (offered to AI Prefill), then the work-order tools list_work_orders and
+     * get_work_order (MCP clients only), all sharing one connect closure.
+     *
+     * @param Closure(): PDO $connect called only when a tool runs
+     */
+    public static function all(Closure $connect): self
+    {
+        return new self(
+            ...CatalogTools::tools(
+                new LocationCatalog($connect),
+                new TypologyCatalog($connect),
+                new UserCatalog($connect),
+            ),
+            ...WorkOrderTools::tools(new WorkOrderCatalog($connect)),
+        );
+    }
+
+    /**
+     * all() with the app's config/config.php database, loaded lazily when a tool runs.
      */
     public static function fromDefaultConfig(): self
     {
-        return self::catalog(static function (): PDO {
+        return self::all(static function (): PDO {
             $config = Config::loadDefault();
             return Connection::fromConfig(is_array($config['db'] ?? null) ? $config['db'] : []);
         });
