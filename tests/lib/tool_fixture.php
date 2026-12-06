@@ -188,5 +188,10 @@ function tool_fixture_expected(): array
             ['id' => 3, 'first_name' => 'Íñigo', 'last_names' => 'Pérez Ruiz'],
             ['id' => 8, 'first_name' => 'Zoe', 'last_names' => ''],
         ]],
+        // list_location_types (mcp-work-order-tools repair 2026-12-06): ordered by id although inserted 5 then 2.
+        'location_types' => ['location_types' => [
+            ['id' => 2, 'name' => 'Tipo A'],
+            ['id' => 5, 'name' => 'Tipo B'],
+        ]],
     ];
 }

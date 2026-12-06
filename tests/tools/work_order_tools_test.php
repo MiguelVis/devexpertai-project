@@ -14,7 +14,7 @@ use App\Tools\Tool;
 use App\Tools\ToolRegistry;
 use App\Tools\WorkOrderTools;
 
-$allNames = ['list_locations', 'list_typologies', 'list_assignable_users', 'list_work_orders', 'get_work_order'];
+$allNames = ['list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'list_work_orders', 'get_work_order'];
 $catalogNames = ['list_locations', 'list_typologies', 'list_assignable_users'];
 
 /** ToolRegistry::all() whose connect closure only counts calls (it must never run in connection-free tests). */
@@ -151,7 +151,7 @@ foreach (['created_from', 'created_to'] as $key) {
 }
 
 $tests = [
-    'Scenario 5: all() and fromDefaultConfig() list the five tools in order, readOnlyHint true, pinned schemas, code enums; nothing connects' => function () use ($wotCountingRegistry, $wotStripDescriptions, $allNames): void {
+    'Scenario 5 / R1: all() and fromDefaultConfig() list the six tools in order, readOnlyHint true, pinned schemas, code enums; nothing connects' => function () use ($wotCountingRegistry, $wotStripDescriptions, $allNames): void {
         [$registry, $counter] = $wotCountingRegistry();
         foreach (['all()' => $registry, 'fromDefaultConfig()' => ToolRegistry::fromDefaultConfig()] as $label => $r) {
             $definitions = $r->listTools();
@@ -187,16 +187,17 @@ $tests = [
         assert_same(WorkOrderTools::PRIORITY_CODES, $properties['priority']['enum'], 'priority enum = PRIORITY_CODES:');
         assert_same(WorkOrderTools::LIST_ARGUMENTS, array_keys($properties), 'argument order:');
         $description = $byName['list_work_orders']['description'];
-        foreach (array_merge(WorkOrderTools::STATUS_CODES, WorkOrderTools::PRIORITY_CODES, ['newest first', 'open_only', 'UTC', 'limit', 'offset', 'total', 'has_more', 'list_locations', 'list_typologies', 'list_assignable_users', 'as written']) as $needle) {
+        foreach (array_merge(WorkOrderTools::STATUS_CODES, WorkOrderTools::PRIORITY_CODES, ['newest first', 'open_only', 'UTC', 'limit', 'offset', 'total', 'has_more', 'list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'as written']) as $needle) {
             assert_contains($needle, $description, 'list_work_orders description:');
         }
+        assert_contains('list_location_types', $properties['location_type_id']['description'], 'location_type_id property description:');
         foreach (['status_history', 'oldest first', 'list_work_orders'] as $needle) {
             assert_contains($needle, $byName['get_work_order']['description'], 'get_work_order description:');
         }
         assert_same(0, $counter['connects'], 'no connection:');
     },
 
-    'Scenario 5: prefillTools() is only the three catalog tools; the work-order tools have forPrefill false; catalog() unchanged' => function () use ($wotCountingRegistry, $allNames, $catalogNames): void {
+    'Scenario 5 / R2: prefillTools() is only the three catalog tools; list_location_types and the work-order tools have forPrefill false; catalog() unchanged' => function () use ($wotCountingRegistry, $allNames, $catalogNames): void {
         [$registry, $counter] = $wotCountingRegistry();
         $names = static fn (array $tools): array => array_map(static fn (Tool $t): string => $t->name, $tools);
         assert_same($allNames, $names($registry->tools()), 'tools():');

@@ -320,7 +320,7 @@ $tests = [
         ], $result->trace->toolCalls);
     },
 
-    'mcp-work-order-tools Scenario 5: an agent on ToolRegistry::all() offers only the catalog tools; list_work_orders / get_work_order get the fixed Unknown tool result; no connection' => function (): void {
+    'mcp-work-order-tools Scenario 5 / R2: an agent on ToolRegistry::all() offers only the catalog tools; list_work_orders / get_work_order / list_location_types get the fixed Unknown tool result; no connection' => function (): void {
         $counter = new ArrayObject(['connects' => 0]);
         $registry = ToolRegistry::all(static function () use ($counter): PDO {
             $counter['connects']++;
@@ -329,10 +329,11 @@ $tests = [
         $provider = new PrefillAgentTestProvider([
             pfag_tool_use('toolu_w', 'list_work_orders', '{"priority":"HIGH"}'),
             pfag_tool_use('toolu_g', 'get_work_order', '{"id":1}'),
+            pfag_tool_use('toolu_t', 'list_location_types'),
             pfag_final(PFAG_ANSWER),
         ]);
         $result = (new PrefillAgent($provider, $registry))->run('Gotea el grifo', pfag_creator());
-        assert_same(3, count($provider->calls), 'requests:');
+        assert_same(4, count($provider->calls), 'requests:');
         foreach ($provider->calls as $i => $call) {
             assert_same(
                 ['list_locations', 'list_typologies', 'list_assignable_users'],
@@ -342,6 +343,7 @@ $tests = [
         }
         assert_same([['type' => 'tool_result', 'tool_use_id' => 'toolu_w', 'content' => PFAG_UNKNOWN_TOOL, 'is_error' => true]], $provider->calls[1]['messages'][2]->content, 'list_work_orders result:');
         assert_same([['type' => 'tool_result', 'tool_use_id' => 'toolu_g', 'content' => PFAG_UNKNOWN_TOOL, 'is_error' => true]], $provider->calls[2]['messages'][4]->content, 'get_work_order result:');
+        assert_same([['type' => 'tool_result', 'tool_use_id' => 'toolu_t', 'content' => PFAG_UNKNOWN_TOOL, 'is_error' => true]], $provider->calls[3]['messages'][6]->content, 'list_location_types result:');
         assert_same(0, $counter['connects'], 'no connection:');
         assert_same(4, $result->answer->locationId, 'the run ends with the answer:');
     },
@@ -503,6 +505,7 @@ $tests = [
         }
         assert_true(!str_contains($system, 'priority') && !str_contains($system, 'status'), 'no priority or status key:');
         assert_true(!str_contains($system, 'list_work_orders') && !str_contains($system, 'get_work_order'), 'no work-order tools:');
+        assert_true(!str_contains($system, 'list_location_types'), 'no list_location_types (MCP clients only):');
     },
 
     'Scenario 8: first user message, tool definitions from prefillTools(), same system and tools on every request' => function (): void {

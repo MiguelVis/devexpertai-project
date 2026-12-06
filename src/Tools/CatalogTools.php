@@ -10,11 +10,13 @@ use App\Catalog\UserCatalog;
 use stdClass;
 
 /**
- * The three read-only catalog tools (feature mcp-read-tools, ADR 0002 sections 2 and 3):
- * list_locations, list_typologies and list_assignable_users. Each handler only validates its
- * arguments and calls one App\Catalog method (the single query per concept); no queries here.
- * All three are offered to AI Prefill. Argument checks are hand-written (no JSON Schema engine)
- * and their messages never repeat the received values.
+ * The read-only catalog tools (feature mcp-read-tools, ADR 0002 sections 2 and 3, and the
+ * mcp-work-order-tools repair of 2026-12-06). tools() gives the three prefill catalog tools
+ * list_locations, list_typologies and list_assignable_users, all offered to AI Prefill;
+ * mcpOnlyTools() gives list_location_types, for MCP clients only (not offered to AI Prefill).
+ * Each handler only validates its arguments and calls one App\Catalog method (the single query
+ * per concept); no queries here. Argument checks are hand-written (no JSON Schema engine) and
+ * their messages never repeat the received values.
  */
 final class CatalogTools
 {
@@ -75,6 +77,29 @@ final class CatalogTools
                 static function (array $arguments) use ($users): array {
                     self::requireNoArguments($arguments);
                     return ['users' => $users->assignableUsers()];
+                },
+            ),
+        ];
+    }
+
+    /**
+     * The catalog tools for MCP clients only (forPrefill false): list_location_types.
+     *
+     * @return list<Tool>
+     */
+    public static function mcpOnlyTools(LocationCatalog $locations): array
+    {
+        return [
+            new Tool(
+                'list_location_types',
+                'Lists every location type (for example rooms, common areas or the hotel itself), ordered by id.'
+                . ' Returns {"location_types":[{"id","name"}]}.'
+                . ' Use a location type "id" as the "location_type_id" filter of list_work_orders; never invent ids.',
+                self::noArgumentsSchema(),
+                false,
+                static function (array $arguments) use ($locations): array {
+                    self::requireNoArguments($arguments);
+                    return ['location_types' => $locations->locationTypes()];
                 },
             ),
         ];

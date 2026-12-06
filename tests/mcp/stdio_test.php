@@ -66,14 +66,18 @@ $tests = [
             mcp_stdio_test_decode($lines[1]);
             assert_same('{"jsonrpc":"2.0","id":"p-2","result":{}}', $lines[1]);
 
-            // The five read tools (mcp-read-tools, mcp-work-order-tools); listing them loads no config and opens no connection.
+            // The six read tools (mcp-read-tools, mcp-work-order-tools and its 2026-12-06 repair); listing them
+            // loads no config and opens no connection.
             $list = mcp_stdio_test_decode($lines[2]);
             assert_same(3, $list['id']);
             assert_same(
-                ['list_locations', 'list_typologies', 'list_assignable_users', 'list_work_orders', 'get_work_order'],
+                ['list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'list_work_orders', 'get_work_order'],
                 array_column($list['result']['tools'] ?? [], 'name'),
                 'tools/list names:'
             );
+            foreach ($list['result']['tools'] as $tool) {
+                assert_same(['readOnlyHint' => true], $tool['annotations'], "{$tool['name']} annotations:");
+            }
 
             mcp_stdio_test_decode($lines[3]);
             assert_same('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}', $lines[3]);
@@ -135,19 +139,20 @@ $tests += [
                 '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_work_orders","arguments":{"priority":"HIGH","limit":2}}}',
                 '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_work_order","arguments":{"id":999999}}}',
                 '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"list_work_orders","arguments":{"status":"pending"}}}',
+                '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"list_location_types"}}',
             ];
             foreach ($requests as $request) {
                 stdio_child_send($child, $request . "\n", 5.0);
             }
             $lines = [];
-            for ($i = 0; $i < 9; $i++) {
+            for ($i = 0; $i < 10; $i++) {
                 $lines[] = stdio_child_read_line($child, 10.0);
             }
             $decoded = array_map('mcp_stdio_test_decode', $lines);
-            assert_same([1, 2, 3, 4, 5, 6, 7, 8, 9], array_column($decoded, 'id'), 'one response per request, in order:');
+            assert_same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], array_column($decoded, 'id'), 'one response per request, in order:');
 
             $tools = $decoded[1]['result']['tools'];
-            assert_same(['list_locations', 'list_typologies', 'list_assignable_users', 'list_work_orders', 'get_work_order'], array_column($tools, 'name'), 'tools/list:');
+            assert_same(['list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'list_work_orders', 'get_work_order'], array_column($tools, 'name'), 'tools/list:');
             foreach ($tools as $tool) {
                 assert_same(['readOnlyHint' => true], $tool['annotations'], "{$tool['name']} annotations:");
             }
@@ -180,6 +185,11 @@ $tests += [
                 $decoded[8]['result'],
                 'list_work_orders bad status:'
             );
+            // R6 (repair 2026-12-06): list_location_types without "arguments".
+            $types = $decoded[9]['result'];
+            assert_same(false, $types['isError'], 'list_location_types isError:');
+            assert_same($expected['location_types'], $types['structuredContent'], 'list_location_types structuredContent:');
+            assert_same($expected['location_types'], json_decode($types['content'][0]['text'], true), 'list_location_types text:');
 
             foreach ($lines as $line) {
                 assert_true(!str_contains($line, '$2y$'), 'No password hash in any line.');

@@ -169,8 +169,9 @@ $tests = [
     },
 
     'Scenario 1 (fresh process): fromDefaultConfig() + listTools() + tools/list load neither config nor Connection' => function () use ($runPhp): void {
-        // fromDefaultConfig() is ToolRegistry::all() since mcp-work-order-tools: the catalog tools plus the work-order tools.
-        $toolNames = ['list_locations', 'list_typologies', 'list_assignable_users', 'list_work_orders', 'get_work_order'];
+        // fromDefaultConfig() is ToolRegistry::all() since mcp-work-order-tools: the six tools (the three
+        // catalog tools, list_location_types and the two work-order tools; repair 2026-12-06).
+        $toolNames = ['list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'list_work_orders', 'get_work_order'];
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = App\\Tools\\ToolRegistry::fromDefaultConfig();'
             . '$names = array_column($r->listTools(), "name");'

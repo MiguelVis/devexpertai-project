@@ -20,8 +20,8 @@ use PDO;
  *
  * The tool list is fixed by the factories (private constructor): catalog() gives the three
  * catalog tools, all offered to AI Prefill; all() (used by fromDefaultConfig(), so by the MCP
- * server and the AI Prefill agent) adds the two work-order tools, which are for MCP clients only
- * (prefillTools() leaves them out). Building the registry or listing its tools loads no config
+ * server and the AI Prefill agent) gives six tools: those three plus list_location_types and the
+ * two work-order tools, which are for MCP clients only (prefillTools() leaves them out). Building the registry or listing its tools loads no config
  * and opens no connection; the connect closure runs only when a tool runs. No I/O, no queries,
  * no static state.
  */
@@ -57,20 +57,22 @@ final class ToolRegistry implements ToolProvider
     }
 
     /**
-     * Every read tool, in this order: the catalog tools list_locations, list_typologies and
-     * list_assignable_users (offered to AI Prefill), then the work-order tools list_work_orders and
-     * get_work_order (MCP clients only), all sharing one connect closure.
+     * Every read tool (six), in this order: the catalog tools list_locations, list_typologies and
+     * list_assignable_users (offered to AI Prefill), then list_location_types and the work-order
+     * tools list_work_orders and get_work_order (MCP clients only), all sharing one connect closure.
      *
      * @param Closure(): PDO $connect called only when a tool runs
      */
     public static function all(Closure $connect): self
     {
+        $locations = new LocationCatalog($connect);
         return new self(
             ...CatalogTools::tools(
-                new LocationCatalog($connect),
+                $locations,
                 new TypologyCatalog($connect),
                 new UserCatalog($connect),
             ),
+            ...CatalogTools::mcpOnlyTools($locations),
             ...WorkOrderTools::tools(new WorkOrderCatalog($connect)),
         );
     }

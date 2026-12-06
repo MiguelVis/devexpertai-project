@@ -76,9 +76,9 @@ final class WorkOrderTools
                 . ' "status" takes one status code (' . implode(', ', self::STATUS_CODES) . ')'
                 . ' and "priority" one priority code (' . implode(', ', self::PRIORITY_CODES) . ').'
                 . ' "open_only": true keeps only work orders whose status is not closed.'
-                . ' Take the location_id, location_type_id, level1/level2/level3_typology_id, assignee_user_id'
-                . ' and creator_user_id values from the "id" fields of list_locations, list_typologies and'
-                . ' list_assignable_users; never invent ids. "created_from" and "created_to" are inclusive UTC bounds:'
+                . ' Take location_type_id from list_location_types, and the location_id,'
+                . ' level1/level2/level3_typology_id, assignee_user_id and creator_user_id values from the "id" fields'
+                . ' of list_locations, list_typologies and list_assignable_users; never invent ids. "created_from" and "created_to" are inclusive UTC bounds:'
                 . ' a date YYYY-MM-DD (the whole day) or a date-time YYYY-MM-DDTHH:MM:SSZ.'
                 . ' Results come in pages: "limit" (1 to 100, default 20) and "offset" (default 0);'
                 . ' read "total" (every match) and "has_more" to fetch the next page.'
@@ -135,7 +135,7 @@ final class WorkOrderTools
                 'priority' => ['type' => 'string', 'enum' => self::PRIORITY_CODES, 'description' => 'Only work orders with this priority code.'],
                 'open_only' => ['type' => 'boolean', 'description' => 'true: only work orders whose status is not closed. false: no filter.'],
                 'location_id' => $id('Only work orders at this location (id from list_locations).'),
-                'location_type_id' => $id('Only work orders at locations of this type (location_type.id from list_locations).'),
+                'location_type_id' => $id('Only work orders at locations of this type (id from list_location_types).'),
                 'level1_typology_id' => $id('Only work orders under this level 1 typology (id from list_typologies).'),
                 'level2_typology_id' => $id('Only work orders under this level 2 typology (id from list_typologies).'),
                 'level3_typology_id' => $id('Only work orders with this level 3 typology (id from list_typologies).'),
