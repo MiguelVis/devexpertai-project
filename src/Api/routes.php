@@ -29,6 +29,7 @@ use App\Catalog\UserCatalog;
 use App\Catalog\WorkOrderCatalog;
 use App\Config;
 use App\WorkOrder\CreateWorkOrderHandler;
+use App\WorkOrder\UpdateWorkOrderHandler;
 
 return [
     // POST api/login: username + password -> token (docs/specs/api-login.md). No token required.
@@ -106,5 +107,12 @@ return [
     // priority (HIGH, MEDIUM, LOW), zeros included (docs/specs/api-get-work-orders-summary.md). Body ignored.
     'get-work-orders-summary' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => WorkOrderCatalog::fromConfig(Config::loadDefault())->summary()
+    ),
+
+    // POST api/update-work-order: PATCH-style change of location, L3, priority, assignee and status (code)
+    // following the guided lifecycle; closed orders are rejected, each status change writes a history entry
+    // in the same transaction (docs/specs/api-update-work-order.md). Shape 422s come before the handler connects.
+    'update-work-order' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => UpdateWorkOrderHandler::fromConfig(Config::loadDefault())($request)
     ),
 ];
