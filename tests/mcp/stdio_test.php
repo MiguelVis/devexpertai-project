@@ -66,14 +66,18 @@ $tests = [
             mcp_stdio_test_decode($lines[1]);
             assert_same('{"jsonrpc":"2.0","id":"p-2","result":{}}', $lines[1]);
 
-            // The three read tools (mcp-read-tools); listing them loads no config and opens no connection.
+            // The six read tools (mcp-read-tools, mcp-work-order-tools and its 2026-12-06 repair); listing them
+            // loads no config and opens no connection.
             $list = mcp_stdio_test_decode($lines[2]);
             assert_same(3, $list['id']);
             assert_same(
-                ['list_locations', 'list_typologies', 'list_assignable_users'],
+                ['list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'list_work_orders', 'get_work_order'],
                 array_column($list['result']['tools'] ?? [], 'name'),
                 'tools/list names:'
             );
+            foreach ($list['result']['tools'] as $tool) {
+                assert_same(['readOnlyHint' => true], $tool['annotations'], "{$tool['name']} annotations:");
+            }
 
             mcp_stdio_test_decode($lines[3]);
             assert_same('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}', $lines[3]);
@@ -116,9 +120,9 @@ if ($skipReason !== null) {
 }
 
 $tests += [
-    'stdio (live, mcp-read-tools Scenario 6): tools/call over stdio from another directory returns the fixture payloads (leaves the baseline schema)' => static function (): void {
+    'stdio (live, mcp-read-tools Scenario 6, mcp-work-order-tools Scenario 8): tools/call over stdio from another directory returns the fixture payloads (leaves the baseline schema)' => static function (): void {
         $pdo = test_db_connect();
-        $secrets = tool_fixture_apply($pdo);
+        $secrets = tool_fixture_apply($pdo) + tool_fixture_work_orders($pdo);
         $expected = tool_fixture_expected();
         $cwd = sys_get_temp_dir();
         $child = stdio_child_start([PHP_BINARY, APP_ROOT . '/mcp/server.php'], $cwd);
@@ -132,19 +136,23 @@ $tests += [
                 '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_assignable_users"}}',
                 '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_typologies","arguments":{"level":"3"}}}',
                 '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"nope","arguments":{}}}',
+                '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_work_orders","arguments":{"priority":"HIGH","limit":2}}}',
+                '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_work_order","arguments":{"id":999999}}}',
+                '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"list_work_orders","arguments":{"status":"pending"}}}',
+                '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"list_location_types"}}',
             ];
             foreach ($requests as $request) {
                 stdio_child_send($child, $request . "\n", 5.0);
             }
             $lines = [];
-            for ($i = 0; $i < 6; $i++) {
+            for ($i = 0; $i < 10; $i++) {
                 $lines[] = stdio_child_read_line($child, 10.0);
             }
             $decoded = array_map('mcp_stdio_test_decode', $lines);
-            assert_same([1, 2, 3, 4, 5, 6], array_column($decoded, 'id'), 'one response per request, in order:');
+            assert_same([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], array_column($decoded, 'id'), 'one response per request, in order:');
 
             $tools = $decoded[1]['result']['tools'];
-            assert_same(['list_locations', 'list_typologies', 'list_assignable_users'], array_column($tools, 'name'), 'tools/list:');
+            assert_same(['list_locations', 'list_typologies', 'list_assignable_users', 'list_location_types', 'list_work_orders', 'get_work_order'], array_column($tools, 'name'), 'tools/list:');
             foreach ($tools as $tool) {
                 assert_same(['readOnlyHint' => true], $tool['annotations'], "{$tool['name']} annotations:");
             }
@@ -162,8 +170,30 @@ $tests += [
             );
             assert_same('{"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Invalid params"}}', $lines[5], 'unknown tool:');
 
+            $page = $decoded[6]['result'];
+            assert_same(false, $page['isError'], 'list_work_orders isError:');
+            assert_same([104, 102], array_column($page['structuredContent']['work_orders'], 'id'), 'list_work_orders ids:');
+            assert_same([3, 2, 0, true], [$page['structuredContent']['total'], $page['structuredContent']['limit'], $page['structuredContent']['offset'], $page['structuredContent']['has_more']], 'list_work_orders total/limit/offset/has_more:');
+            assert_same($page['structuredContent'], json_decode($page['content'][0]['text'], true), 'list_work_orders text:');
+            assert_same(
+                ['content' => [['type' => 'text', 'text' => App\Tools\WorkOrderTools::WORK_ORDER_NOT_FOUND]], 'isError' => true],
+                $decoded[7]['result'],
+                'get_work_order unknown id:'
+            );
+            assert_same(
+                ['content' => [['type' => 'text', 'text' => App\Tools\WorkOrderTools::invalidStatusMessage()]], 'isError' => true],
+                $decoded[8]['result'],
+                'list_work_orders bad status:'
+            );
+            // R6 (repair 2026-12-06): list_location_types without "arguments".
+            $types = $decoded[9]['result'];
+            assert_same(false, $types['isError'], 'list_location_types isError:');
+            assert_same($expected['location_types'], $types['structuredContent'], 'list_location_types structuredContent:');
+            assert_same($expected['location_types'], json_decode($types['content'][0]['text'], true), 'list_location_types text:');
+
             foreach ($lines as $line) {
                 assert_true(!str_contains($line, '$2y$'), 'No password hash in any line.');
+                assert_true(!str_contains($line, $secrets['token_hash']), 'No token hash in any line.');
                 foreach ($secrets['usernames'] as $username) {
                     assert_true(!str_contains($line, $username), 'No fixture username in any line.');
                 }

@@ -82,12 +82,15 @@ User decisions:
 
   | Tool | Input | Returns |
   | --- | --- | --- |
-  | `list_work_orders` | all optional: `status`, `priority` (codes), `open_only`, `location_id`, `location_type`, `level1_typology_id`, `level2_typology_id`, `level3_typology_id`, `assignee_user_id`, `creator_user_id`, `created_from`, `created_to`; `limit` (default 20, max 100), `offset` (default 0) | newest first: id, created at, status and priority as `{code, name}`, location (id, name, type), L1/L2/L3 (id, name), creator and assignee (id, first name, last names; assignee may be null), description; plus `total` and `has_more` |
+  | `list_work_orders` | all optional: `status`, `priority` (codes), `open_only`, `location_id`, `location_type_id` (id from `list_location_types`), `level1_typology_id`, `level2_typology_id`, `level3_typology_id`, `assignee_user_id`, `creator_user_id`, `created_from`, `created_to`; `limit` (default 20, max 100), `offset` (default 0) | newest first: id, created at, status and priority as `{code, name}`, location (id, name, type), L1/L2/L3 (id, name), creator and assignee (id, first name, last names; assignee may be null), description; plus `total` and `has_more` |
   | `get_work_order` | `id` (required) | all fields of one work order (same shapes as the list) and its ordered status history (timestamp, status `{code, name}`, user) |
+  | `list_location_types` | none | id, name of every location type, ordered by id |
+
+- **Repair 2026-12-06 (user decision):** `list_location_types` added for MCP clients only (it reuses the read-only query of `get-location-types`); the location-type filter of `list_work_orders` is the integer `location_type_id`.
 
 - **Filters** are all optional and combine with AND; no filter returns every work order, one page at a time. The rule: `list_work_orders` can filter on every structured field it returns. Status and priority codes are enums in the input schema. An unknown code or a wrongly typed value is a tool error (`isError: true`) that names the valid values; a well-formed id that matches nothing returns an empty list with `total: 0`. No free-text search in the PoC (it can be added later as a `search` filter).
 
-- **MCP clients only.** Each tool in `ToolRegistry` declares whether it is offered to AI Prefill. The three catalog tools are; the work-order tools are not: prefill does not need past work orders, and leaving them out keeps prompts shorter and sends less private data to the LLM provider. `tools/list` returns every tool; the agent loop offers only the prefill tools.
+- **MCP clients only.** Each tool in `ToolRegistry` declares whether it is offered to AI Prefill. The three catalog tools (`list_locations`, `list_typologies`, `list_assignable_users`) are; `list_location_types` and the work-order tools are not: prefill does not need past work orders (and gets location types through `list_locations`), and leaving them out keeps prompts shorter and sends less private data to the LLM provider. `tools/list` returns every tool; the agent loop offers only the prefill tools.
 - **Descriptions returned as is** for the PoC. Anonymization stays an open question; if adopted, it goes in `ToolRegistry::call()` as planned.
 - Still read-only: no create, modify or delete tool. Unknown work-order ids are a tool error (`isError: true`), not an empty result.
 - Delivered by the feature `mcp-work-order-tools`, after `mcp-read-tools`, `api-get-work-orders` and `api-get-work-order`.
