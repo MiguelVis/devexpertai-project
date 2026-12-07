@@ -697,3 +697,9 @@
 - User decision while `ui-create-work-order-manual` was in progress: the priority options and names in the form come from an endpoint, not a fixed Baja/Media/Alta map. No priorities route exists, so a new feature `api-get-priorities` (POST `get-priorities`) is added at the end of `feature_list.json`; `ui-create-work-order-manual` now depends on it and tests that the form has no fixed list. The other two planner defaults of that feature stay (single grouped 'Ubicación' select; save-timeout note without idempotency).
 - The first Sonnet session for the form ended early (the orchestrator started the implementer in the background and exited); a retry was stopped on purpose. The worktree `feature/ui-create-work-order-manual` keeps uncommitted partial work and the planner's spec; it resumes after `api-get-priorities` is merged (commit that work first, then merge `poc-mvp`).
 - Next: `api-get-priorities`, then resume `ui-create-work-order-manual`.
+
+### Session 019 (ui-work-order-list under XAMPP)
+
+- Date: 2026-12-07
+- The user checked the work order list at `http://localhost/devexpertai/` (cards at 360px, table at 1200px): passed. All `ui-work-order-list` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
+- `api-get-priorities` accepted on its branch (all-Sonnet run, $1.70); `api-logout` in progress; `ui-create-work-order-manual` waits for the priorities PR.
