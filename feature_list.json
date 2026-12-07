@@ -786,12 +786,19 @@
       "ui-app-shell",
       "api-logout"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Manual: after logout, the back button cannot reach app pages without logging in"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "2026-12-07 implementer: ./init.sh exit 0 -> 122 files, 0 syntax errors; 430 tests, 0 failures; == Gate passed ==; no SKIP. php tests/run.php tests/ui/ -> 40 tests, 0 failures. Database hm_ui_logout.",
+      "node tests/fixtures/ui/auth_harness.js public -> OK 292 (new: logout clears the session before one bearer POST api/logout with body {}, redirect to login.html with no query after 200 / network error / 401 / 500 / non-JSON / synchronous throw / 5000 ms abort, single flight with the same promise, no-session redirect without request, storage throwing, no token in URL/console/cookie; pageshow guard only with data-require-session, only persisted and not valid). node tests/fixtures/ui/shell_harness.js public -> OK 203 (new: click on [data-action=logout] calls HM.auth.logout once, preventDefault, menu untouched, not wired without session).",
+      "tests/ui/app_shell_test.php updated, not weakened: exactly one 'Cerrar sesion' / data-action=logout per page, button type=button in .hm-sidebar-footer after the links with the logout icon, 5 shell icons; other forbidden extras kept; shell block still byte-identical in index.html and work-orders.html.",
+      "PENDING manual browser check (not run by the implementer, no browser): at 360px open the menu and press Cerrar sesion -> login with no notice; press back repeatedly on index.html and work-orders.html -> always login, also the bfcache case (forward then back); at 1200px the item sits at the bottom of the persistent sidebar; Tab reaches it, Enter/Space activates; replay the old token (DevTools or one-off request) -> 401; stop the server and press the item -> still lands on login. Record browser name, widths and the 401 status here. Also repeat under XAMPP at http://localhost/devexpertai/ after merge.",
+      "2026-12-07 validator: ACCEPT. Re-ran ./init.sh (430 tests, 0 failures, Gate passed) and both node harnesses (OK 292, OK 203); diff reviewed against the spec. Manual browser steps remain PENDING for the user (php -S, then XAMPP after merge).",
+      "Browser check under php -S on 127.0.0.1:8140 (user, 2026-12-07): reported as passed (no per-step results, browser and widths not given). Remaining: the same under XAMPP at http://localhost/devexpertai/ after merge."
+    ],
+    "notes": "Implemented per docs/specs/ui-logout.md. HM.auth.logout in auth.js (not HM.api.post), pageshow guard, button.hm-logout in the shell block of both pages, shell.js wiring only, app.css footer pinned with position:absolute (sidebar is fixed, not flex). Docs: ARCHITECTURE.md, DESIGN.md."
   },
   {
     "id": "api-get-priorities",

@@ -293,6 +293,42 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
 }
 
+/* Logout item (feature ui-logout; DESIGN.md Logout): pinned at the bottom of the fixed sidebar,
+   danger #C62828 (5.6:1 on white), same 48px target as the other items. The nav gets bottom
+   padding so the last link never hides under the footer on short screens. */
+.hm-sidebar {
+  padding-bottom: 57px;
+}
+
+.hm-sidebar-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ffffff;
+  border-top: 1px solid #cfd8dc;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: #C62828;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout .material-symbols-outlined {
+  color: #C62828;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout:hover {
+  color: #C62828 !important;
+  background-color: #ffebee !important;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout:focus-visible {
+  outline-color: #C62828;
+}
+
 .hm-topbar {
   position: sticky;
   top: 0;

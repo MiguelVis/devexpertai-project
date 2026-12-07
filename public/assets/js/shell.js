@@ -3,9 +3,10 @@
      HM.shell.fullName(first, last)  trimmed non-empty parts joined by one space
      HM.shell.initials(first, last)  first letter of each name, upper-cased; '?' if both are empty
      HM.shell.init(doc)              fills the user, marks the active item, wires the mobile menu;
+                                     wires the logout item ([data-action="logout"]) to HM.auth.logout();
                                      returns {open, close, isOpen}, or null without a session or menu
    The user comes from HM.auth.getSession() only. Text goes in with textContent. This file never
-   touches storage, the API, or any logging. */
+   touches storage, the API, or any logging: logout itself lives in auth.js. */
 (function () {
   'use strict';
 
@@ -113,6 +114,17 @@
       if (event.key === 'Escape' && isOpen()) {
         close();
       }
+    });
+
+    each(doc.querySelectorAll('[data-action="logout"]'), function (el) {
+      el.addEventListener('click', function (event) {
+        if (event && typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        if (HM.auth && typeof HM.auth.logout === 'function') {
+          HM.auth.logout();
+        }
+      });
     });
 
     return { open: open, close: close, isOpen: isOpen };

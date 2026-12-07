@@ -53,7 +53,7 @@ function makeEnv(options) {
   if (opts.stored !== undefined) {
     store.set('hm.session', opts.stored);
   }
-  const env = { replaced: [], fetchCalls: [], consoleCalls: 0, store: store, historyCalls: [], cookieWrites: 0 };
+  const env = { replaced: [], fetchCalls: [], consoleCalls: 0, store: store, historyCalls: [], cookieWrites: 0, winListeners: {} };
   const deny = () => { if (opts.storageThrows) { throw new Error('storage denied'); } };
   const localStorage = {
     getItem(key) { deny(); return store.has(key) ? store.get(key) : null; },
@@ -86,6 +86,7 @@ function makeEnv(options) {
       replace(url) { env.replaced.push(String(url)); }
     },
     history: { replaceState(state, title, url) { env.historyCalls.push(String(url)); } },
+    addEventListener(type, fn) { (env.winListeners[type] || (env.winListeners[type] = [])).push(fn); },
     fetch(url, init) {
       env.fetchCalls.push({ url: String(url), init: init });
       return opts.fetch ? opts.fetch(url, init) : Promise.reject(new Error('no fetch stub'));
@@ -369,6 +370,122 @@ test('login.outcome maps every row of the copy table by error.code', () => {
   same(HM.login.outcome({ ok: false, status: 401, error: { code: 'VALIDATION_ERROR', message: '' } }).panel.text, 'Revisa los campos marcados.');
   same(HM.login.outcome(undefined).panel.text, generic);
 });
+
+const LOGIN = ROOT + 'login.html';
+
+test('logout: clears the session before one bearer POST to api/logout, then replaces to login.html', async () => {
+  let seenAtFetch = 'unset';
+  let env = null;
+  env = makeEnv({
+    stored: json(GOOD),
+    fetch: () => { seenAtFetch = env.stored(); return Promise.resolve(response(200, '{"logged_out":true}')); }
+  });
+  const pending = env.HM.auth.logout();
+  same(env.replaced, [], 'no redirect before the request settles');
+  await pending;
+  same(env.fetchCalls.length, 1, 'one request');
+  const call = env.fetchCalls[0];
+  same(call.url, ROOT + 'api/logout');
+  same(call.init.method, 'POST');
+  same(call.init.headers.Authorization, 'Bearer ' + TOKEN);
+  same(call.init.headers['Content-Type'], 'application/json');
+  same(call.init.body, '{}');
+  same(call.init.cache, 'no-store');
+  same(seenAtFetch, null, 'session already removed when the request starts');
+  same(env.stored(), null);
+  same(env.replaced, [LOGIN], 'redirect to login.html with no query');
+  noTokenLeak(env, 'logout');
+});
+
+test('logout: rejected fetch, 401, 500 and bad bodies still clear and redirect without a notice', async () => {
+  const outcomes = {
+    'network error': () => Promise.reject(new Error('down')),
+    '401 UNAUTHENTICATED': () => Promise.resolve(response(401, json({ error: { code: 'UNAUTHENTICATED', message: 'x' } }))),
+    '500': () => Promise.resolve(response(500, '{"error":{"code":"INTERNAL_ERROR","message":"x"}}')),
+    'not JSON': () => Promise.resolve(response(200, '<html>')),
+    'synchronous throw': () => { throw new Error('boom'); }
+  };
+  for (const [label, fetch] of Object.entries(outcomes)) {
+    const env = makeEnv({ stored: json(GOOD), fetch: fetch });
+    await env.HM.auth.logout();
+    same(env.fetchCalls.length, 1, label + ': request');
+    same(env.stored(), null, label + ': stored');
+    same(env.replaced, [LOGIN], label + ': redirect');
+    noTokenLeak(env, label);
+  }
+});
+
+test('logout: a hung request is aborted after 5000 ms and the user still lands on login', async () => {
+  const delays = [];
+  const env = makeEnv({
+    stored: json(GOOD),
+    setTimeout: (fn, ms) => { delays.push(ms); return setTimeout(fn, 1); },
+    fetch: (url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+    })
+  });
+  await env.HM.auth.logout();
+  same(delays, [5000], 'timeout delay');
+  same(env.stored(), null);
+  same(env.replaced, [LOGIN]);
+});
+
+test('logout: a second press while one is in flight sends nothing and shares the promise', async () => {
+  let release = null;
+  const env = makeEnv({
+    stored: json(GOOD),
+    fetch: () => new Promise((resolve) => { release = () => resolve(response(200, '{}')); })
+  });
+  const first = env.HM.auth.logout();
+  const second = env.HM.auth.logout();
+  ok(first === second, 'same promise');
+  same(env.fetchCalls.length, 1, 'one request while pending');
+  same(env.replaced, [], 'no redirect while pending');
+  release();
+  await first;
+  await env.HM.auth.logout();
+  same(env.fetchCalls.length, 1, 'still one request afterwards');
+  same(env.replaced, [LOGIN], 'one redirect');
+});
+
+test('logout: without a session (none, expired, malformed) it only redirects', async () => {
+  for (const stored of [undefined, json({ ...GOOD, expires_at: PAST }), '{oops']) {
+    const env = makeEnv({ stored: stored, fetch: () => Promise.resolve(response(200, '{}')) });
+    await env.HM.auth.logout();
+    same(env.fetchCalls.length, 0, 'no request');
+    same(env.stored(), null);
+    same(env.replaced, [LOGIN], 'redirect without notice');
+  }
+});
+
+test('logout: redirects even when storage throws', async () => {
+  const env = makeEnv({ stored: json(GOOD), storageThrows: true, fetch: () => Promise.resolve(response(200, '{}')) });
+  await env.HM.auth.logout();
+  same(env.replaced, [LOGIN]);
+});
+
+test('pageshow guard: only on guarded pages, only when persisted and the session is not valid', () => {
+  const plainPage = makeEnv({ stored: json(GOOD) });
+  ok(plainPage.winListeners.pageshow === undefined, 'nothing registered without data-require-session');
+
+  const env = makeEnv({ requireSession: true, stored: json(GOOD) });
+  same(env.winListeners.pageshow.length, 1, 'one pageshow listener');
+  same(env.replaced, [], 'valid session at load');
+  const fire = (event) => env.winListeners.pageshow.forEach((fn) => fn(event));
+  fire({ persisted: true });
+  same(env.replaced, [], 'persisted with a valid session does nothing');
+  env.store.delete('hm.session');
+  fire({ persisted: false });
+  same(env.replaced, [], 'not persisted does nothing');
+  fire({ persisted: true });
+  same(env.replaced, [LOGIN], 'persisted without a session goes to login.html, no notice');
+  env.store.set('hm.session', json({ ...GOOD, expires_at: PAST }));
+  fire({ persisted: true });
+  same(env.replaced, [LOGIN, LOGIN + '?session=expired'], 'persisted with an expired session keeps the expired notice');
+  same(env.stored(), null);
+  noTokenLeak(env, 'pageshow');
+});
+
 
 (async () => {
   for (const [name, fn] of tests) {

@@ -745,3 +745,15 @@
 - Note: `PROGRESS.md`, `ARCHITECTURE.md` and `DESIGN.md` are CRLF in the working tree; the appended lines here are LF.
 - Status: `passing`, ready for independent validation. Nothing committed.
 - Browser check under `php -S` (user, 2026-12-07): reported as passed (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP at `http://localhost/devexpertai/` after merge.
+
+### ui-logout (implementer, 2026-12-07)
+
+- Worktree `feature/ui-logout`, database `hm_ui_logout`. Spec: `docs/specs/ui-logout.md`.
+- Implemented: `HM.auth.logout()` in `auth.js` (clears the session first, best-effort bearer `POST api/logout` with a 5 s abort straight through `fetch`, always `location.replace(login.html)` with no reason, single flight); `pageshow` guard in `auth.js` (only on pages with `data-require-session`, only `event.persisted` and session not valid); `button.hm-logout[data-action=logout]` in `div.hm-sidebar-footer` inside the shell block of `index.html` and `work-orders.html` (byte-identical); `shell.js` only wires the click; `app.css` footer pinned at the bottom (absolute, the sidebar is fixed), danger `#C62828`, hover tint, focus-visible outline.
+- Tests: `app_shell_test.php` (logout structure check, icon count 5, check (d) now requires exactly one logout item), `auth_harness.js` (+7 tests, OK 292), `shell_harness.js` (+2 tests, OK 203; fake selector now supports `[attr="value"]`).
+- Verified: `./init.sh` exit 0, 122 files, 430 tests, 0 failures, `== Gate passed ==`, no SKIP.
+- Docs: `ARCHITECTURE.md` (layout line, App shell bullet, tests line), `DESIGN.md` (the "until ui-logout" sentence). `CONSTRAINTS.md` unchanged.
+- PENDING (no browser available): manual steps listed in the `feature_list.json` evidence (360px logout, back button incl. bfcache on both pages, 1200px sidebar bottom, keyboard, 401 replay, server stopped, XAMPP after merge).
+- Status: `passing`, ready for independent validation. Nothing committed. Note: CRLF files were edited keeping CRLF.
+- Validator 2026-12-07: **accept**. Status set to `accepted`. Manual browser steps (360px/1200px, back button and bfcache, keyboard, 401 replay, server stopped, XAMPP after merge) stay PENDING for the user.
+- Browser check under `php -S` (user, 2026-12-07): reported as passed (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP after merge.
