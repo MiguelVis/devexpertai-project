@@ -22,6 +22,7 @@ use App\Api\ApiError;
 use App\Api\BodyField;
 use App\Api\Request;
 use App\Auth\LoginHandler;
+use App\Auth\LogoutHandler;
 use App\Auth\ProtectedEndpoint;
 use App\Catalog\LocationCatalog;
 use App\Catalog\PriorityCatalog;
@@ -120,5 +121,11 @@ return [
     // POST api/get-priorities: every priority {code, name}, most urgent first (docs/specs/api-get-priorities.md). Body ignored.
     'get-priorities' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => ['priorities' => PriorityCatalog::fromConfig(Config::loadDefault())->priorities()]
+    ),
+
+    // POST api/logout: revokes (deletes) the token of this request; body ignored; the same token then gets 401
+    // (docs/specs/api-logout.md).
+    'logout' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => LogoutHandler::fromConfig(Config::loadDefault())($request)
     ),
 ];

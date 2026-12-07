@@ -96,7 +96,7 @@ $assertStandardHeaders = static function (array $headers, string $label): void {
 };
 
 $tests = [
-    'Scenario 5: routes are the thirteen existing plus get-priorities last; every one but login protected; requiring routes.php loads nothing' => function () use ($runPhp): void {
+    'Scenario 5: routes are the thirteen existing plus get-priorities, then logout; every one but login protected; requiring routes.php loads nothing' => function () use ($runPhp): void {
         $code = 'require ' . var_export(APP_ROOT . '/src/bootstrap.php', true) . ';'
             . '$r = require APP_ROOT . "/src/Api/routes.php";'
             . '$p = []; foreach ($r as $k => $h) { $p[$k] = $h instanceof App\\Auth\\ProtectedEndpoint; }'
@@ -115,6 +115,7 @@ $tests = [
                     'get-users' => true, 'create-work-order' => true, 'get-work-orders' => true, 'get-work-order-inference' => true,
                     'get-work-order' => true, 'get-work-orders-summary' => true, 'update-work-order' => true,
                     'get-priorities' => true,
+                    'logout' => true,
                 ],
                 'config_file' => false,
                 'config_class' => false,
@@ -125,8 +126,9 @@ $tests = [
             $result,
             'routes and loaded classes:'
         );
-        assert_same(14, count($result['protected']), 'fourteen routes:');
-        assert_same('get-priorities', array_key_last($result['protected']), 'get-priorities is last:');
+        assert_same(15, count($result['protected']), 'fifteen routes:');
+        assert_same('logout', array_key_last($result['protected']), 'logout is last:');
+        assert_same('get-priorities', array_keys($result['protected'])[13], 'get-priorities is just before logout:');
     },
 
     'Scenario 6: PriorityCatalog.php issues exactly SELECT code, name FROM priorities ORDER BY sort_order DESC, hard-codes no code or name' => function (): void {

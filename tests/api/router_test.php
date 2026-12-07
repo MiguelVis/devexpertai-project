@@ -193,7 +193,7 @@ return [
 
     'route table ships exactly login, the location and the typology catalog routes, get-users, create-work-order, get-work-orders, get-work-order-inference and get-work-order, and every name is valid' => function (): void {
         $routes = require APP_ROOT . '/src/Api/routes.php';
-        assert_same(['login', 'get-location-types', 'get-locations', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-users', 'create-work-order', 'get-work-orders', 'get-work-order-inference', 'get-work-order', 'get-work-orders-summary', 'update-work-order', 'get-priorities'], array_keys($routes));
+        assert_same(['login', 'get-location-types', 'get-locations', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-users', 'create-work-order', 'get-work-orders', 'get-work-order-inference', 'get-work-order', 'get-work-orders-summary', 'update-work-order', 'get-priorities', 'logout'], array_keys($routes));
         foreach ($routes as $name => $handler) {
             assert_true(is_callable($handler), "{$name} handler is callable:");
         }
