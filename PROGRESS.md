@@ -7,7 +7,7 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `ui-ai-prefill` (accepted 2026-12-07, branch `feature/ui-ai-prefill`; browser + live-LLM walkthrough PENDING). Merged before it: everything up to `ui-logout` (PR #61) and `ui-create-work-order-manual` (PR #60); `feature_list.json` is the authoritative list.
+- Last accepted feature: `ui-ai-prefill` (accepted 2026-12-07, branch `feature/ui-ai-prefill`; browser + live-LLM check reported OK by the user 2026-12-07). Merged before it: everything up to `ui-logout` (PR #61) and `ui-create-work-order-manual` (PR #60); `feature_list.json` is the authoritative list.
 - Current next ready feature: `ai-evaluation-set` (also ready: `ui-work-order-detail`; `ui-edit-work-order` is blocked). Re-derive from `feature_list.json`.
 - Current blocker: none
 - Last verified at: 2026-12-07 (`./init.sh` exit 0 on `feature/ui-ai-prefill`, 438 tests, 0 failures).
@@ -769,3 +769,4 @@
 - Notes: CRLF files were edited keeping CRLF; no secret read or printed; only `hm_ui_ai_prefill` touched; nothing committed.
 - Status: `passing`, ready for independent validation.
 - Validator 2026-12-07: **accept** (independent). Status set to `accepted`. Browser + live-LLM walkthrough (360px/1200px, XAMPP after merge) remains PENDING for the user; steps in the `feature_list.json` evidence.
+- Browser + live-LLM check (user, 2026-12-07): reported as OK under both `php -S` and XAMPP `/devexpertai/` (no per-step results); evidence in `feature_list.json`.
