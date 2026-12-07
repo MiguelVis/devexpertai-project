@@ -17,7 +17,7 @@ A reusable work order form shown as a `w3-modal` dialog (DESIGN.md core screen 5
 
 - Edit mode, status field, AI Prefill call or the AI description dialog (5a), "Nuevo con IA" button (`#hm-fab-ai` stays inert), "Ver" (stays inert), Histórico / Editar buttons, attachments.
 - Highlighting the new row with `primaryTint` (DESIGN.md "Success"): deferred, not required here. The toast and list reload are in scope.
-- Any PHP, API, schema or seed change; no new endpoint (there is no priorities endpoint, see Technical Approach). No libraries, no npm, no `package.json`.
+- Any PHP, API, schema or seed change; no new endpoint (priorities come from the existing `get-priorities`, see Technical Approach). No libraries, no npm, no `package.json`.
 - A focus trap inside the dialog (focus moves in on open, Escape closes, focus returns to the opener; Tab trapping is not required).
 - Caching catalogs across opens: every `open()` reloads its options.
 
@@ -46,7 +46,7 @@ Then no stale option from the previous parent remains; a slow response for a par
 
 ### Scenario 3: priority from L3
 When an L3 is chosen
-Then Prioridad is set to that L3's `default_priority.code`; the user can change it; picking a different L3 sets it again. An unknown default code leaves the select unchanged. Clearing L3 through L1/L2 changes does not alter priority.
+Then Prioridad is set to that L3's `default_priority.code`; the user can change it; picking a different L3 sets it again. The code is selected among the options loaded from `get-priorities`; a default code that is not in that list leaves the select unchanged. Clearing L3 through L1/L2 changes does not alter priority.
 
 ### Scenario 4: save without assignee
 Given all required fields are filled and Técnico is "Sin asignar"
@@ -68,8 +68,8 @@ Then no request is sent; each invalid field shows "Campo obligatorio" (descripti
 - A 200 whose body lacks `work_order.id` (integer >= 1) is treated as the generic error.
 
 ### Scenario 8: option load failures
-When any of the four initial calls fails (not `UNAUTHENTICATED`)
-Then the dialog shows the danger panel "No se pudieron cargar los datos." with "Reintentar" (repeats all four; ignored while pending) and "Guardar" is not available. When an L2 or L3 reload fails, the dependent select stays empty and disabled-with-error text "No se pudieron cargar las opciones." under it; choosing the parent again retries.
+When any of the five initial calls fails (not `UNAUTHENTICATED`)
+Then the dialog shows the danger panel "No se pudieron cargar los datos." with "Reintentar" (repeats all five; ignored while pending) and "Guardar" is not available. When an L2 or L3 reload fails, the dependent select stays empty and disabled-with-error text "No se pudieron cargar las opciones." under it; choosing the parent again retries.
 
 ### Scenario 9: discard confirmation
 Given the user changed any field
@@ -99,7 +99,7 @@ At 360px: one column, dialog nearly full width, scrollable body, footer always v
 
 ### Current Gaps
 
-- No priorities endpoint: the select needs the three code -> name pairs. No form, toast or confirm component exists. `work-orders.js` has no wiring for the buttons. Real-browser rendering cannot be checked in this session.
+- (Superseded 2026-12-07: `get-priorities` now supplies the code -> name pairs, see Options.) No form, toast or confirm component exists. `work-orders.js` has no wiring for the buttons. Real-browser rendering cannot be checked in this session.
 
 ## Technical Approach
 
@@ -117,7 +117,7 @@ HM.workOrderForm.open({
 
 `initial` ids are applied only if they exist in the loaded lists (cascade L1 -> L2 -> L3 loaded in order; priority from `initial.priority` when present, else the L3 default); anything else is silently left empty. A second `open()` while open is ignored (returns the existing handle). Pure helpers on `HM.workOrderForm` for the harness: `parseId(string)` (`/^[1-9]\d*$/` and `Number.isSafeInteger`, else `null`), `groupLocations(types, locations)`, `validate(values)` -> `{fields, focus}`, `buildBody(values)`, `outcome(result)` -> `{kind:'saved'|'redirect'|'error', id?, panel?, fields, focus}`, `copy`.
 
-**Options.** On `open()` call the four initial endpoints in parallel (`Promise.all`; a rejected promise is the load error). Ubicación: one select with an `optgroup` per location type, groups in the order of `get-location-types`, options in the order of `get-locations` (a location whose type is missing from the types list goes into a trailing group named by its own `location_type.name`); option label = location `name`. Técnico: first option "Sin asignar" (empty value), then users in API order, label = first name + last names trimmed. Selects hold `String(id)` values; L2 and L3 option lists are loaded per parent through a per-level request counter so late answers for a replaced parent are dropped. **Priority options:** the API has no priorities list, so the component holds one fixed map `LOW`/`MEDIUM`/`HIGH` to the UI names from `db/schema.sql` (Baja, Media, Alta), in that order, used only as select labels; logic uses the codes. A static test pins this map to the `priorities` rows of `db/schema.sql` (same idea as `WorkOrderTools::PRIORITY_CODES`). This is the only place the frontend knows priority names (decision to confirm, see Open Questions).
+**Options.** On `open()` call the five initial endpoints (location types, locations, L1, users, priorities) in parallel (`Promise.all`; a rejected promise is the load error). Ubicación: one select with an `optgroup` per location type, groups in the order of `get-location-types`, options in the order of `get-locations` (a location whose type is missing from the types list goes into a trailing group named by its own `location_type.name`); option label = location `name`. Técnico: first option "Sin asignar" (empty value), then users in API order, label = first name + last names trimmed. Selects hold `String(id)` values; L2 and L3 option lists are loaded per parent through a per-level request counter so late answers for a replaced parent are dropped. **Priority options (user decision 2026-12-07, supersedes the earlier fixed map):** the select is built from `get-priorities` (`{priorities:[{code,name}]}`, order HIGH, MEDIUM, LOW, no id), the fifth parallel call of the initial load. Option value = `code`, label = `name`, in the endpoint's order; the request sends the code. A failed, rejected or malformed answer (not an array, an item without string `code` / `name`, a duplicate code) is a load failure: load-error state with Reintentar, never an empty select; `UNAUTHENTICATED` keeps the loading state. The component has no fixed priority list and no priority names; a static test checks that. Choosing an L3 selects its `default_priority.code` among the loaded options; a code not in the list leaves the select as it is (unselected unless the user chose one).
 
 **Submit.** `validate` (required: L1, L2, L3, Ubicación, Prioridad, Descripción non-blank after `trim` and <= 65535 UTF-8 bytes via `TextEncoder`, with a guard when it is missing); `buildBody` returns the keys of Scenario 4/5 with `Number(...)` of parsed ids, `assignee_user_id` only when chosen, `description` untrimmed. `busy` flag drops a second press; while busy Guardar shows "Guardando…" and is disabled with Cancelar and the close button; Escape and overlay clicks do nothing while busy. Outcome by `error.code` only. On success: close without confirm, show the toast (`role="status"`, auto-removed after about 4 s with `setTimeout`), return focus to the trigger, then `onSaved(work_order)`.
 
@@ -151,9 +151,9 @@ HM.workOrderForm.open({
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update. Layout (`work-order-form.js`, new harness); Frontend: a "Work order form" bullet (interface, options, priority map, outcome copy, create-only, reload-after-save); the Work order list bullet no longer says "Nuevo parte" is inert; Verification lists the new tests.
+- `ARCHITECTURE.md`: update. Layout (`work-order-form.js`, new harness); Frontend: a "Work order form" bullet (interface, options (priorities from `get-priorities`), outcome copy, create-only, reload-after-save); the Work order list bullet no longer says "Nuevo parte" is inert; Verification lists the new tests.
 - `DESIGN.md`: update core screen 5b with built facts (optgroup location select, Técnico "Sin asignar", fixed field messages, toast, discard dialog, row highlight not built).
-- `CONSTRAINTS.md`: update only if the implementer judges it durable: "the frontend's priority code -> name map is pinned to `db/schema.sql` by a test". Otherwise not needed. `AGENTS.md`: not needed.
+- `CONSTRAINTS.md`: update only if the implementer judges it durable: "the frontend's priority code -> name map is pinned to `db/schema.sql` by a test" (superseded 2026-12-07: no fixed map exists, options come from `get-priorities`). Otherwise not needed. `AGENTS.md`: not needed.
 - `docs/risks-and-open-questions.md`: add "Work order form not yet checked in a browser" until the manual steps pass.
 
 ## Implementation Plan
@@ -168,7 +168,7 @@ HM.workOrderForm.open({
 - [ ] `work-orders.js` wiring and `reloadPending`; `work-orders.html` script tag.
 - [ ] `app.css` form section; contrast check.
 - [ ] `work_order_form_harness.js` (>= 80 assertions): endpoints and bodies (`get-level-2-typologies` with `{level1_typology_id: <int>}`, etc.); `parseId` table (`"5"`, `"05"`, `"0"`, `""`, `"1e3"`, `"9007199254740993"`, `"abc"`); optgroup grouping and orphan type; L1 change resets L2/L3 and reloads L2, L2 change resets L3, stale response ignored; L3 sets priority, user override kept until the next L3 choice, unknown default code leaves it; exact request body without and with assignee (no status/creator/L1/L2 keys, integer ids, untrimmed description); `validate` table incl. description 65535 vs 65536 bytes and whitespace-only; `outcome` table (200 valid, 200 without id, `VALIDATION_ERROR` with known/unknown/missing `fields`, `NETWORK_ERROR`, `BAD_RESPONSE`, `INTERNAL_ERROR`, `UNAUTHENTICATED` -> `redirect`, unknown code); server `message` never in the DOM; saving state disables Guardar/Cancelar/close and ignores Escape and a second press (one request); success closes, toast text and role, `onSaved` called once with the work order, trigger focused; failure keeps values and re-enables Guardar; load failure + Reintentar (one retry at a time); discard flow (clean closes silently; dirty asks; Seguir editando / Descartar); `initial` applied (L3 chain, priority, description) and invalid initial ids ignored; `mode: 'edit'` returns `null`; double `open()`; markup injection (`<img onerror=x>` in names and description) only as text, throwing `innerHTML` family; no storage, cookie, console, direct `fetch`.
-- [ ] `work_order_form_test.php`: `work-order-form.js` source needs `HM.api.post`, the six read endpoints, `create-work-order`, `textContent`, `createElement`, `'UNAUTHENTICATED'`; forbids `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `error.message`, `.status ===`/`!==`, `fetch(`, `Storage`, `XMLHttpRequest`, `console`, `cookie`, `'/api`, `"/api`, `http://`, `https://`, `status_id`, `creator`, `created_at`, `priority_id`, `.sort(`; the priority map equals the `priorities` INSERT rows of `db/schema.sql` (code, name, order); `work-orders.html` head order and `work-order-form.js` not loaded by other pages; `app.css` has the form classes, `.hm-required`, `.hm-toast` and a 993px block with two columns; no `<input`/`<select`/`<form` added to `work-orders.html`.
+- [ ] `work_order_form_test.php`: `work-order-form.js` source needs `HM.api.post`, the seven read endpoints, `create-work-order`, `textContent`, `createElement`, `'UNAUTHENTICATED'`; forbids `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `error.message`, `.status ===`/`!==`, `fetch(`, `Storage`, `XMLHttpRequest`, `console`, `cookie`, `'/api`, `"/api`, `http://`, `https://`, `status_id`, `creator`, `created_at`, `priority_id`, `.sort(`; the source calls `get-priorities` once and contains no fixed priority list (no `PRIORITIES`, no `LOW`/`MEDIUM`/`HIGH` or Baja/Media/Alta literals; supersedes the earlier schema-pinned map); `work-orders.html` head order and `work-order-form.js` not loaded by other pages; `app.css` has the form classes, `.hm-required`, `.hm-toast` and a 993px block with two columns; no `<input`/`<select`/`<form` added to `work-orders.html`.
 - [ ] Narrow edits to the five existing tests listed above; docs; `feature_list.json` (this entry only); `PROGRESS.md` (append only).
 
 ## Verification Plan
@@ -176,7 +176,7 @@ HM.workOrderForm.open({
 - Database (once): `/c/xampp/mysql/bin/mysql.exe --defaults-extra-file=config/mysql.cnf -e "CREATE DATABASE IF NOT EXISTS hm_ui_create_work_order_manual CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"`; confirm `db.name` through `App\Config` printing only that value. Never `cat`, `grep`, `head` or `tail` `config/config.php`; never print secrets.
 - `php tests/run.php tests/ui/` and `./init.sh`: exit 0, `== Gate passed ==`, all harnesses print `OK <n>` (node on PATH; a SKIP is a finding). `init.sh` stays non-blocking.
 - Smoke (no LLM): `php -S 127.0.0.1:8127 -t public` started from a scratchpad script with array-form `proc_open`, stopped in `finally`: GET `/work-orders.html` and `/assets/js/work-order-form.js` -> 200 with the right types; unauthenticated `POST /api/create-work-order` `{}` -> 401 `UNAUTHENTICATED`. With the schema applied and seeded in `hm_ui_create_work_order_manual` through a scratch script calling `App\Db\Seeder::run()` with random in-memory passwords (never real ones), log in over HTTP and post the exact body the form builds (with and without assignee) to confirm 200 and `ASSIGNED`/`PENDING`, then re-apply the schema. Port 8127 free afterwards, no leftover `php.exe` of this session.
-- Negative checks (temporary, restored sha256-identical; each must fail a test): (a) `innerHTML` in `work-order-form.js`; (b) `error.message` shown; (c) L1 change not resetting L3; (d) priority not set from L3; (e) body includes `status`; (f) Guardar not disabled while saving; (g) `outcome` branching on `result.status`; (h) a root-absolute `/api/...`; (i) priority map name changed; (j) `new-manual` listener removed from `work-orders.js`; (k) FAB or "Ver" gets a listener.
+- Negative checks (temporary, restored sha256-identical; each must fail a test): (a) `innerHTML` in `work-order-form.js`; (b) `error.message` shown; (c) L1 change not resetting L3; (d) priority not set from L3; (e) body includes `status`; (f) Guardar not disabled while saving; (g) `outcome` branching on `result.status`; (h) a root-absolute `/api/...`; (i) `get-priorities` call removed from the initial load; (j) `new-manual` listener removed from `work-orders.js`; (k) FAB or "Ver" gets a listener.
 - **Manual browser check: PENDING, not done (no browser in this session). Never mark it done.** Steps for the user: apply `db/schema.sql` to `hm_ui_create_work_order_manual`, then `php db/seed.php` with real passwords in `config/config.php` `seed.technician_passwords`; `php -S 127.0.0.1:8127 -t public`, open `http://127.0.0.1:8127/login.html`, log in, open "Partes de trabajo".
   1. 360px (DevTools device toolbar), press "Nuevo parte": dialog with "NUEVO PARTE" header, one column, order L1, L2, L3, Ubicación, Prioridad, Técnico, Descripción, red asterisks on all but Técnico, no Estado, footer "Cancelar" / "Guardar" visible, no horizontal scroll.
   2. Choose L1, L2, L3, then change L1: L2 and L3 return to their placeholder (L3 disabled) and L2 lists only the new L1's options; choose L2, L3, change L2: only L3 resets.
@@ -209,7 +209,7 @@ HM.workOrderForm.open({
 
 ## Open Questions
 
-- **Priority names in the frontend** (default taken): no priorities endpoint exists, so the form holds a pinned map of the three names (labels only). Alternative: a new `get-priorities` endpoint (separate feature) or showing only the codes' names learned from L3 defaults (incomplete). Say if you prefer the endpoint.
+- **Priority names in the frontend** (resolved by user decision 2026-12-07): the form loads them from `get-priorities` (feature `api-get-priorities`); the earlier fixed map is removed.
 - **Location select shape** (default taken): one "Ubicación" select grouped by location type, not a separate "Tipo de ubicación" select (keeps the Stitch field order).
 - **Timeout/duplicate save:** a `NETWORK_ERROR` after a request timeout may hide a save that succeeded; the copy only says to retry. Accepted for the PoC (no idempotency key in the API).
 - **Row highlight and focus trap** deferred (listed in Non-Goals).

@@ -11,22 +11,18 @@
        onSaved: function (workOrder) {}   // called once after a successful save with the API's work_order
      }) -> { close() } | null
 
-   Options come from get-location-types, get-locations, get-level-1-typologies and get-users on every
-   open(); L2 and L3 load per parent. Only ids taken from those lists are ever sent back. The request is
-   exactly { location_id, level3_typology_id, assignee_user_id?, priority, description }: no status, no
+   Options come from get-location-types, get-locations, get-level-1-typologies, get-users and
+   get-priorities on every open(); L2 and L3 load per parent. Priority codes and names come only from
+   get-priorities (there is no fixed priority list in this file). Only ids and codes taken from those
+   lists are ever sent back. The request is exactly
+   { location_id, level3_typology_id, assignee_user_id?, priority, description }: no status, no
    acting user, no L1 / L2. All copy is fixed Spanish text chosen from error.code / error.fields keys;
-   the server's text is never shown. The priority names below are labels only (there is no priorities
-   endpoint); a test pins them to db/schema.sql. The pure helpers are exposed for the node harness. */
+   the server's text is never shown. The pure helpers are exposed for the node harness. */
 (function () {
   'use strict';
 
   const HM = window.HM;
 
-  const PRIORITIES = [
-    { code: 'LOW', name: 'Baja' },
-    { code: 'MEDIUM', name: 'Media' },
-    { code: 'HIGH', name: 'Alta' }
-  ];
   const MAX_BYTES = 65535;
   const TOAST_MS = 4000;
   // Form order; drives validation, focus and the discard check.
@@ -242,8 +238,7 @@
     validate: validate,
     buildBody: buildBody,
     outcome: outcome,
-    copy: copy,
-    priorities: PRIORITIES
+    copy: copy
   };
 
   // ---------- DOM ----------
@@ -314,6 +309,23 @@
       if (!isObject(item) || !Number.isInteger(item.id) || item.id < 1 || !extra(item)) {
         return null;
       }
+    }
+    return list;
+  }
+
+  // The priorities of a successful get-priorities result: items { code, name } with no id, unique codes.
+  function priorityListOf(result) {
+    if (!result || result.ok !== true || !isObject(result.data) || !Array.isArray(result.data.priorities)) {
+      return null;
+    }
+    const list = result.data.priorities;
+    const seen = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!isObject(item) || typeof item.code !== 'string' || item.code === '' || typeof item.name !== 'string' || seen.has(item.code)) {
+        return null;
+      }
+      seen.add(item.code);
     }
     return list;
   }
@@ -517,10 +529,6 @@
 
     level2.disabled = true;
     level3.disabled = true;
-    for (let i = 0; i < PRIORITIES.length; i++) {
-      addOption(priority, PRIORITIES[i].code, PRIORITIES[i].name);
-      st.valid.priority.add(PRIORITIES[i].code);
-    }
 
     // ----- field helpers -----
     function setFieldError(name, text, invalid) {
@@ -673,7 +681,8 @@
       return id === null ? Promise.resolve(false) : loadLevel3(id);
     }
 
-    // Sets the priority from the chosen L3's default code; an unknown code leaves it unchanged.
+    // Sets the priority from the chosen L3's default code, selected by code among the loaded options;
+    // a code that is not in the list leaves the select as it is.
     function level3Changed() {
       const code = st.defaults.get(level3.value);
       if (typeof code === 'string' && st.valid.priority.has(code)) {
@@ -871,8 +880,13 @@
       });
     }
 
-    function fillOptions(types, locations, level1List, users) {
+    function fillOptions(types, locations, level1List, users, priorityList) {
       const groups = groupLocations(types, locations);
+      resetOptions('priority', priority);
+      for (let i = 0; i < priorityList.length; i++) {
+        addOption(priority, priorityList[i].code, priorityList[i].name);
+        st.valid.priority.add(priorityList[i].code);
+      }
       resetOptions('location', location);
       for (let g = 0; g < groups.length; g++) {
         const group = el('optgroup');
@@ -909,7 +923,8 @@
         call('get-location-types', {}),
         call('get-locations', {}),
         call('get-level-1-typologies', {}),
-        call('get-users', {})
+        call('get-users', {}),
+        call('get-priorities', {})
       ]).then(function (results) {
         st.loading = false;
         if (st.closed || token !== st.loadToken) {
@@ -924,13 +939,14 @@
         const locations = listOf(results[1], 'locations', hasLocation);
         const l1 = listOf(results[2], 'level1_typologies', hasName);
         const users = listOf(results[3], 'users', hasPerson);
-        if (types === null || locations === null || l1 === null || users === null) {
+        const priorities = priorityListOf(results[4]);
+        if (types === null || locations === null || l1 === null || users === null || priorities === null) {
           loadingBox.hidden = true;
           loadError.hidden = false;
           focusNode(retryButton);
           return undefined;
         }
-        fillOptions(types, locations, l1, users);
+        fillOptions(types, locations, l1, users, priorities);
         return applyInitial().then(function () {
           if (st.closed) {
             return;

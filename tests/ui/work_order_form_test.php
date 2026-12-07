@@ -1,6 +1,6 @@
 <?php
 // Connection-free static checks of the manual work order form (feature ui-create-work-order-manual):
-// the work-order-form.js source rules, the priority map pinned to db/schema.sql, the head scripts and
+// the work-order-form.js source rules (including no fixed priority list), the head scripts and
 // markup of work-orders.html, the new-manual wiring in work-orders.js and the Work order form section of
 // app.css. The helpers are local (wof_*) so the file also runs alone (`php tests/run.php work_order_form`).
 
@@ -19,11 +19,11 @@ function wof_js(): string
 }
 
 return [
-    '(a) work-order-form.js source: HM.api.post, the six read endpoints and create-work-order, textContent, UNAUTHENTICATED' => function (): void {
+    '(a) work-order-form.js source: HM.api.post, the seven read endpoints and create-work-order, textContent, UNAUTHENTICATED' => function (): void {
         $js = wof_js();
         foreach ([
             'HM.api.post', "'get-location-types'", "'get-locations'", "'get-level-1-typologies'", "'get-level-2-typologies'",
-            "'get-level-3-typologies'", "'get-users'", "'create-work-order'", 'textContent', 'createElement', "'UNAUTHENTICATED'",
+            "'get-level-3-typologies'", "'get-users'", "'get-priorities'", "'create-work-order'", 'textContent', 'createElement', "'UNAUTHENTICATED'",
             "'NETWORK_ERROR'", "'VALIDATION_ERROR'", 'level1_typology_id', 'level2_typology_id', "mode !== 'create'",
         ] as $needle) {
             assert_contains($needle, $js);
@@ -41,24 +41,13 @@ return [
         }
     },
 
-    '(c) the priority map of work-order-form.js equals the priorities rows of db/schema.sql (code, name, order)' => function (): void {
-        $schema = wof_source(APP_ROOT . '/db/schema.sql');
-        assert_same(1, preg_match('/INSERT INTO priorities \(id, code, name, sort_order\) VALUES(.*?);/s', $schema, $block), 'priorities INSERT in schema.sql:');
-        preg_match_all("/\\(\\s*(\\d+),\\s*'([A-Z_]+)',\\s*'([^']+)',\\s*(\\d+)\\s*\\)/", $block[1], $rows, PREG_SET_ORDER);
-        usort($rows, static fn (array $a, array $b): int => (int) $a[4] <=> (int) $b[4]);
-        $expected = [];
-        foreach ($rows as $row) {
-            $expected[] = $row[2] . ':' . $row[3];
+    '(c) work-order-form.js loads the priorities from get-priorities and has no fixed priority list' => function (): void {
+        $js = wof_js();
+        assert_contains("'get-priorities'", $js);
+        assert_same(1, substr_count($js, "call('get-priorities'"), 'get-priorities is called once, with the other option lists:');
+        foreach (['PRIORITIES', "'LOW'", "'MEDIUM'", "'HIGH'", '"LOW"', '"MEDIUM"', '"HIGH"', "'Baja'", "'Media'", "'Alta'", '"Baja"', '"Media"', '"Alta"'] as $forbidden) {
+            assert_true(!str_contains($js, $forbidden), "work-order-form.js contains the fixed priority value {$forbidden}.");
         }
-        assert_same(['LOW:Baja', 'MEDIUM:Media', 'HIGH:Alta'], $expected, 'schema.sql priorities:');
-
-        assert_same(1, preg_match('/const PRIORITIES = \[(.*?)\];/s', wof_js(), $map), 'PRIORITIES constant in work-order-form.js:');
-        preg_match_all("/\\{\\s*code:\\s*'([A-Z_]+)',\\s*name:\\s*'([^']+)'\\s*\\}/", $map[1], $pairs, PREG_SET_ORDER);
-        $actual = [];
-        foreach ($pairs as $pair) {
-            $actual[] = $pair[1] . ':' . $pair[2];
-        }
-        assert_same($expected, $actual, 'work-order-form.js priority map vs schema.sql:');
     },
 
     '(d) work-orders.html: head scripts in order, form component only on this page, no form controls added' => function (): void {

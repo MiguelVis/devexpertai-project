@@ -216,6 +216,7 @@ function defaultRoutes() {
     ] }),
     'get-level-1-typologies': success({ level1_typologies: [{ id: 1, name: 'Avería' }, { id: 2, name: 'Limpieza' }] }),
     'get-users': success({ users: [{ id: 2, first_name: 'Luis', last_names: 'Fake Dos' }, { id: 3, first_name: 'Eva', last_names: '' }] }),
+    'get-priorities': success({ priorities: [priorityOf('HIGH', 'Alta'), priorityOf('MEDIUM', 'Media'), priorityOf('LOW', 'Baja')] }),
     'get-level-2-typologies': (b) => success({ level2_typologies: L2[b.level1_typology_id] || [] }),
     'get-level-3-typologies': (b) => success({ level3_typologies: L3[b.level2_typology_id] || [] }),
     'create-work-order': (b) => success({ work_order: { id: 77, created_at: '2026-12-07T10:00:00Z', status: { code: b.assignee_user_id ? 'ASSIGNED' : 'PENDING', name: 'x' }, priority: { code: b.priority, name: 'x' } } })
@@ -375,7 +376,7 @@ test('outcome table: code decides, never the status or the message', () => {
 
 // ---------- open and load ----------
 
-test('open: loading state, four calls, then the form in Stitch order with no Estado field', async () => {
+test('open: loading state, five calls, then the form in Stitch order with no Estado field', async () => {
   const gates = { 'get-location-types': deferred() };
   const env = makeEnv({ routes: { 'get-location-types': gates['get-location-types'] } });
   const { handle, trigger } = await openForm(env);
@@ -388,7 +389,7 @@ test('open: loading state, four calls, then the form in Stitch order with no Est
   const loading = findAll(dlg, (n) => n.getAttribute('role') === 'status')[0];
   ok(!loading.hidden && textOf(loading) === 'Cargando…', 'loading state visible');
   ok(byClass(env, 'hm-wof-form').hidden, 'form hidden while loading');
-  same(env.calls.map((c) => c.endpoint).sort(), ['get-level-1-typologies', 'get-location-types', 'get-locations', 'get-users'], 'the four initial calls');
+  same(env.calls.map((c) => c.endpoint).sort(), ['get-level-1-typologies', 'get-location-types', 'get-locations', 'get-priorities', 'get-users'], 'the five initial calls');
   for (const c of env.calls) {
     same(c.body, {}, 'empty body for ' + c.endpoint);
   }
@@ -404,8 +405,8 @@ test('open: loading state, four calls, then the form in Stitch order with no Est
   ok(field(env, 'level2').disabled && field(env, 'level3').disabled, 'L2 and L3 disabled');
   ok(!field(env, 'level1').disabled, 'L1 enabled');
   same(optionLabels(field(env, 'level1')), ['Selecciona una tipología', 'Avería', 'Limpieza'], 'L1 options');
-  same(optionLabels(field(env, 'priority')), ['Selecciona una prioridad', 'Baja', 'Media', 'Alta'], 'priority options in order');
-  same(optionValues(field(env, 'priority')), ['', 'LOW', 'MEDIUM', 'HIGH'], 'priority codes');
+  same(optionLabels(field(env, 'priority')), ['Selecciona una prioridad', 'Alta', 'Media', 'Baja'], 'priority options in the order of get-priorities');
+  same(optionValues(field(env, 'priority')), ['', 'HIGH', 'MEDIUM', 'LOW'], 'priority codes');
   same(optionLabels(field(env, 'assignee')), ['Sin asignar', 'Luis Fake Dos', 'Eva'], 'assignee options, names trimmed');
   const groups = findAll(field(env, 'location'), (n) => n.tagName === 'OPTGROUP');
   same(groups.map((g) => g.getAttribute('label')), ['Habitación', 'Zona común'], 'optgroups by location type');
@@ -711,7 +712,7 @@ test('UNAUTHENTICATED on save keeps the form as it is while the page leaves for 
 
 // ---------- load failures ----------
 
-test('a failed initial call shows the load error without Guardar; Reintentar repeats all four, one retry at a time', async () => {
+test('a failed initial call shows the load error without Guardar; Reintentar repeats all five, one retry at a time', async () => {
   let fail = true;
   const gate = deferred();
   let gated = false;
@@ -737,7 +738,8 @@ test('a failed initial call shows the load error without Guardar; Reintentar rep
   retry.fire('click');
   await flush();
   same(env.callsTo('get-users').length, 2, 'one retry in flight, presses ignored');
-  same(env.callsTo('get-location-types').length, 2, 'all four repeated');
+  same(env.callsTo('get-location-types').length, 2, 'all five repeated');
+  same(env.callsTo('get-priorities').length, 2, 'get-priorities repeated');
   ok(err.hidden, 'error hidden while retrying');
   gate.resolve(success({ users: [{ id: 2, first_name: 'Luis', last_names: 'Fake Dos' }] }));
   await flush();
@@ -875,18 +877,93 @@ test('no storage, cookie, console, direct fetch or other endpoint at any point',
   await flush();
   clean(env, 'whole flow');
   same(env.calls.map((c) => c.endpoint).sort(), [
-    'create-work-order', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-location-types', 'get-locations', 'get-users'
+    'create-work-order', 'get-level-1-typologies', 'get-level-2-typologies', 'get-level-3-typologies', 'get-location-types', 'get-locations', 'get-priorities', 'get-users'
   ], 'only the catalog endpoints and create-work-order');
   same(env.replaced, [], 'no navigation');
 });
 
-test('the pure helpers are exposed and the priority labels are Baja, Media, Alta', () => {
+test('the pure helpers are exposed and there is no fixed priority list', () => {
   const env = makeEnv();
   for (const name of ['open', 'parseId', 'groupLocations', 'validate', 'buildBody', 'outcome']) {
     ok(typeof env.form[name] === 'function', name + ' exposed');
   }
-  same(env.form.priorities, [{ code: 'LOW', name: 'Baja' }, { code: 'MEDIUM', name: 'Media' }, { code: 'HIGH', name: 'Alta' }], 'priority map');
+  ok(!('priorities' in env.form), 'no priorities list exposed');
   same(env.form.copy.toast(9), 'Parte #9 creado', 'toast copy');
+});
+
+// ---------- priorities from get-priorities ----------
+
+test('priority options and labels come from the get-priorities response, whatever it contains', async () => {
+  const custom = success({ priorities: [priorityOf('URGENT', 'Urgente fake'), priorityOf('HIGH', 'Alta fake'), priorityOf('LOW', 'Baja fake')] });
+  const env = makeEnv({ routes: { 'get-priorities': custom } });
+  await openForm(env);
+  same(env.callsTo('get-priorities').map((c) => c.body), [{}], 'one call with an empty body');
+  same(optionValues(field(env, 'priority')), ['', 'URGENT', 'HIGH', 'LOW'], 'codes from the stub');
+  same(optionLabels(field(env, 'priority')), ['Selecciona una prioridad', 'Urgente fake', 'Alta fake', 'Baja fake'], 'labels from the stub');
+  await choose(env, 'level1', '1');
+  await choose(env, 'level2', '5');
+  await choose(env, 'level3', '50');
+  same(field(env, 'priority').value, 'HIGH', 'L3 default selected by code among the loaded options');
+  await choose(env, 'level3', '51');
+  same(field(env, 'priority').value, 'LOW', 'another default code');
+
+  const env2 = makeEnv({ routes: { 'get-priorities': success({ priorities: [priorityOf('LOW', 'Baja')] }) } });
+  await openForm(env2);
+  await choose(env2, 'level1', '1');
+  await choose(env2, 'level2', '5');
+  await choose(env2, 'level3', '50');
+  same(field(env2, 'priority').value, '', 'a default code missing from the list leaves the select unselected');
+
+  const env3 = makeEnv({ routes: { 'get-priorities': success({ priorities: [] }) } });
+  await openForm(env3);
+  same(optionValues(field(env3, 'priority')), [''], 'an empty list gives only the placeholder');
+});
+
+test('a failed or malformed get-priorities shows the load error with Reintentar, never an empty select', async () => {
+  const bad = [
+    failure('INTERNAL_ERROR', 500, 'SECRET-PRIO'),
+    failure('NETWORK_ERROR', 0, 'SECRET-PRIO'),
+    success({}),
+    success({ priorities: 'x' }),
+    success({ priorities: [{ code: 'LOW' }] }),
+    success({ priorities: [{ name: 'Baja' }] }),
+    success({ priorities: [priorityOf('LOW', 'Baja'), priorityOf('LOW', 'Otra')] }),
+    () => Promise.reject(new Error('boom'))
+  ];
+  for (const result of bad) {
+    const env = makeEnv({ routes: { 'get-priorities': typeof result === 'function' ? result : () => result } });
+    await openForm(env);
+    const err = byClass(env, 'hm-wof-load-error');
+    ok(!err.hidden, 'load error visible');
+    same(textOf(err), 'errorNo se pudieron cargar los datos.Reintentar', 'fixed Spanish text with Reintentar');
+    ok(byClass(env, 'hm-wof-form').hidden && byClass(env, 'hm-wof-save').hidden, 'no form, no Guardar');
+    ok(!env.texts.some((t) => t.includes('SECRET-PRIO') || t.includes('boom')), 'server text hidden');
+    same(env.active, byClass(env, 'hm-retry'), 'focus on Reintentar');
+  }
+  let fail = true;
+  const env = makeEnv({ routes: { 'get-priorities': () => (fail ? failure('INTERNAL_ERROR', 500) : success({ priorities: [priorityOf('LOW', 'Baja')] })) } });
+  await openForm(env);
+  fail = false;
+  byClass(env, 'hm-retry').fire('click');
+  await flush();
+  ok(!byClass(env, 'hm-wof-form').hidden && byClass(env, 'hm-wof-load-error').hidden, 'Reintentar recovers');
+  same(optionValues(field(env, 'priority')), ['', 'LOW'], 'options after the retry');
+
+  const env2 = makeEnv({ routes: { 'get-priorities': failure('UNAUTHENTICATED', 401) } });
+  await openForm(env2);
+  ok(byClass(env2, 'hm-wof-load-error').hidden && byClass(env2, 'hm-wof-form').hidden, 'UNAUTHENTICATED keeps the loading state');
+});
+
+test('the submitted body carries the chosen priority code', async () => {
+  const env = makeEnv({ routes: { 'get-priorities': success({ priorities: [priorityOf('URGENT', 'Urgente fake'), priorityOf('HIGH', 'Alta fake')] }) } });
+  await openForm(env);
+  await fillValid(env, false);
+  await choose(env, 'priority', 'URGENT');
+  byClass(env, 'hm-wof-save').fire('click');
+  await flush();
+  const body = env.callsTo('create-work-order')[0].body;
+  same(body.priority, 'URGENT', 'the chosen code, not the L3 default');
+  same(body, { location_id: 11, level3_typology_id: 50, priority: 'URGENT', description: '  Fuga en el baño  ' }, 'exact body');
 });
 
 (async () => {
