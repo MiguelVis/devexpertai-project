@@ -35,7 +35,7 @@ return [
                     $assets[$ref] = true;
                 }
             }
-            assert_true(isset($assets['assets/js/auth.js'], $assets['assets/js/login.js'], $assets['assets/js/shell.js'], $assets['assets/js/dashboard.js'], $assets['assets/js/work-orders.js'], $assets['assets/js/work-order-form.js'], $assets['assets/css/app.css'], $assets['assets/img/brand/logo-mark.png'], $assets['work-orders.html']), 'Expected app assets not referenced.');
+            assert_true(isset($assets['assets/js/auth.js'], $assets['assets/js/login.js'], $assets['assets/js/shell.js'], $assets['assets/js/dashboard.js'], $assets['assets/js/work-orders.js'], $assets['assets/js/work-order-form.js'], $assets['assets/js/ai-prefill.js'], $assets['assets/css/app.css'], $assets['assets/img/brand/logo-mark.png'], $assets['work-orders.html']), 'Expected app assets not referenced.');
             assert_true(!isset($assets['assets/js/home.js']), 'home.js is still referenced.');
             assert_same(404, http_request('GET', $base . '/assets/js/home.js')['status'], 'GET assets/js/home.js:');
             foreach (array_keys($assets) as $ref) {

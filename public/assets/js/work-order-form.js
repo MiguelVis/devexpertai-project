@@ -8,7 +8,9 @@
        initial: { description, level1_typology_id, level2_typology_id, level3_typology_id,
                   location_id, priority, assignee_user_id },   // optional, every key optional;
                                 // ids apply only when they exist in the loaded lists, priority is a code
-       onSaved: function (workOrder) {}   // called once after a successful save with the API's work_order
+       onSaved: function (workOrder) {},  // called once after a successful save with the API's work_order
+       markDirty: true          // optional; the form counts as changed even when untouched, so Cancelar /
+                                // close / Escape ask to discard (ui-ai-prefill opens it this way)
      }) -> { close() } | null
 
    Options come from get-location-types, get-locations, get-level-1-typologies, get-users and
@@ -234,6 +236,7 @@
   HM.workOrderForm = {
     open: open,
     parseId: parseId,
+    utf8Length: utf8Length,
     groupLocations: groupLocations,
     validate: validate,
     buildBody: buildBody,
@@ -390,6 +393,7 @@
     const initial = isObject(options.initial) ? options.initial : {};
     const trigger = options.trigger || null;
     const onSaved = typeof options.onSaved === 'function' ? options.onSaved : null;
+    const markDirty = options.markDirty === true;
 
     const st = {
       busy: false,
@@ -574,6 +578,9 @@
     }
 
     function isDirty() {
+      if (markDirty) {
+        return true;
+      }
       if (st.snapshot === null) {
         return false;
       }

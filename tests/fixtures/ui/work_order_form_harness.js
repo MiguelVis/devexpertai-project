@@ -966,6 +966,39 @@ test('the submitted body carries the chosen priority code', async () => {
   same(body, { location_id: 11, level3_typology_id: 50, priority: 'URGENT', description: '  Fuga en el baño  ' }, 'exact body');
 });
 
+test('markDirty: an untouched form asks to discard (Cancelar, close, Escape, overlay); the default is not dirty', async () => {
+  for (const how of ['cancel', 'close', 'escape', 'overlay']) {
+    const env = makeEnv();
+    const { trigger, saved } = await openForm(env, { markDirty: true, initial: { description: 'Fuga' } });
+    ok(modal(env) !== null, how + ': open');
+    if (how === 'cancel') { byClass(env, 'hm-wof-cancel').fire('click'); }
+    if (how === 'close') { byClass(env, 'hm-wof-close').fire('click'); }
+    if (how === 'escape') { modal(env).fire('keydown', { key: 'Escape' }); }
+    if (how === 'overlay') { modal(env).fire('click'); }
+    ok(confirmBox(env) !== null && modal(env) !== null, how + ': confirmation shown although nothing was touched');
+    byClass(env, 'hm-wof-keep').fire('click');
+    ok(modal(env) !== null && confirmBox(env) === null, how + ': Seguir editando keeps the form');
+    byClass(env, 'hm-wof-cancel').fire('click');
+    byClass(env, 'hm-wof-discard').fire('click');
+    same(modal(env), null, how + ': Descartar closes');
+    same(env.active, trigger, how + ': focus to the trigger');
+    same(saved.length, 0, how + ': nothing saved');
+  }
+  for (const flag of [undefined, false, 'true', 1]) {
+    const env = makeEnv();
+    await openForm(env, { markDirty: flag, initial: { description: 'Fuga' } });
+    byClass(env, 'hm-wof-cancel').fire('click');
+    same(modal(env), null, 'markDirty ' + JSON.stringify(flag) + ': not dirty, closes silently');
+  }
+  const env = makeEnv();
+  const { saved } = await openForm(env, { markDirty: true });
+  await fillValid(env, false);
+  byClass(env, 'hm-wof-save').fire('click');
+  await flush();
+  same(modal(env), null, 'a dirty-marked form still saves and closes without a prompt');
+  same(saved.length, 1, 'onSaved called once');
+});
+
 (async () => {
   for (const [name, fn] of tests) {
     try {

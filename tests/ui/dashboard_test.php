@@ -143,17 +143,19 @@ return [
         }
     },
 
-    '(d) <head> scripts in order: auth.js guard (no defer), shell.js defer, dashboard.js defer' => function (): void {
+    '(d) <head> scripts in order: auth.js guard (no defer), shell.js, dashboard.js, work-order-form.js, ai-prefill.js defer' => function (): void {
         $xpath = new DOMXPath(dashboard_dom(dashboard_source(APP_ROOT . '/public/index.html')));
         $scripts = $xpath->query('//head/script');
         $srcs = [];
         foreach ($scripts as $script) {
             $srcs[] = $script->getAttribute('src');
         }
-        assert_same(['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/dashboard.js'], $srcs, 'head scripts:');
+        assert_same(['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/dashboard.js', 'assets/js/work-order-form.js', 'assets/js/ai-prefill.js'], $srcs, 'head scripts:');
         assert_true($scripts->item(0)->hasAttribute('data-require-session'), 'auth.js lacks data-require-session.');
         assert_true(!$scripts->item(0)->hasAttribute('defer') && !$scripts->item(0)->hasAttribute('async'), 'auth.js must not be deferred.');
-        assert_true($scripts->item(1)->hasAttribute('defer') && $scripts->item(2)->hasAttribute('defer'), 'shell.js and dashboard.js must be deferred.');
+        for ($i = 1; $i <= 4; $i++) {
+            assert_true($scripts->item($i)->hasAttribute('defer'), 'Script ' . $i . ' of the head must be deferred.');
+        }
         assert_same(0, $xpath->query('//body//script')->length, 'No scripts in <body>:');
         foreach (['work-orders.html', 'login.html'] as $other) {
             assert_true(!str_contains(dashboard_source(APP_ROOT . '/public/' . $other), 'dashboard.js'), "{$other} must not load dashboard.js.");

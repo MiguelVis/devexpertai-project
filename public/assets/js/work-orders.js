@@ -316,5 +316,6 @@
   }
 
   HM.workOrders.load = load;
+  HM.workOrders.reloadAfterSave = reloadAfterSave;
   load();
 }());

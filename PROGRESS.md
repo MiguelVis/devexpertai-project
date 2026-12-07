@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `ai-agent-loop` (merged in PR #36, 2026-12-04). Merged so far: `bootstrap-project-skeleton`, `db-schema` (+ change requests 1-4, ADR 0002), `api-post-json-router`, `spike-stdio-subprocess-windows`, `db-seed-data`, `mcp-server-handshake`, `api-login`, `api-token-guard`, `spike-llm-tool-calling` (DevExpert only; Anthropic not run, no key), `api-location-catalog`, `api-typology-catalog`, `api-get-users`, `api-create-work-order`, `mcp-read-tools`, `ai-messages-adapter`, `api-get-work-orders` (PR #34), `ai-agent-loop` (PR #36).
-- Current next ready feature: `api-get-work-order` (also ready: `api-get-work-orders-summary`, `api-work-order-inference`, `ui-login`, `api-logout`)
+- Last accepted feature: `ui-ai-prefill` (accepted 2026-12-07, branch `feature/ui-ai-prefill`; browser + live-LLM walkthrough PENDING). Merged before it: everything up to `ui-logout` (PR #61) and `ui-create-work-order-manual` (PR #60); `feature_list.json` is the authoritative list.
+- Current next ready feature: `ai-evaluation-set` (also ready: `ui-work-order-detail`; `ui-edit-work-order` is blocked). Re-derive from `feature_list.json`.
 - Current blocker: none
-- Last verified at: 2026-12-04 (`./init.sh` exit 0 on `poc-mvp` @ 567206e, 209 tests, 0 failures; live DB tests skip in the main checkout by design; 281 tests with live DB on `feature/ai-agent-loop` after merging `api-get-work-orders`)
+- Last verified at: 2026-12-07 (`./init.sh` exit 0 on `feature/ui-ai-prefill`, 438 tests, 0 failures).
 
 ## Session Log
 
@@ -757,3 +757,15 @@
 - Status: `passing`, ready for independent validation. Nothing committed. Note: CRLF files were edited keeping CRLF.
 - Validator 2026-12-07: **accept**. Status set to `accepted`. Manual browser steps (360px/1200px, back button and bfcache, keyboard, 401 replay, server stopped, XAMPP after merge) stay PENDING for the user.
 - Browser check under `php -S` (user, 2026-12-07): reported as passed (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP after merge.
+
+### ui-ai-prefill (implementer, 2026-12-07)
+
+- Worktree `feature/ui-ai-prefill`, database `hm_ui_ai_prefill` (created), dev port 8128. Spec: `docs/specs/ui-ai-prefill.md` (environment note corrected; open-question defaults approved by the user: Cancelar locked while analysing, silent failure fallback, accepted dashboard staleness).
+- Implemented: `public/assets/js/ai-prefill.js` (dialog 5a built with `createElement` / `textContent`; one click listener per `[data-action="new-ai"]`, only when `HM.workOrderForm` exists; `validate`, `outcome`, `toInitial`; one `get-work-order-inference {description}` through `HM.api.post`; analysing lock; any failure but `UNAUTHENTICATED` opens the form with only the description and no message; hand-off `HM.workOrderForm.open({mode:'create', trigger, initial, markDirty:true, onSaved})` where `onSaved` reloads the list (`HM.workOrders.reloadAfterSave`) or the dashboard (`HM.dashboard.load`) then calls the caller). `work-order-form.js`: `markDirty` option (header documented, `isDirty()` true when set) and `HM.workOrderForm.utf8Length` export. `work-orders.js`: `HM.workOrders.reloadAfterSave` (one line, listener count still 2). `index.html` head: `work-order-form.js` and `ai-prefill.js` after `dashboard.js`; `work-orders.html`: `ai-prefill.js` after `work-orders.js`. `app.css`: AI Prefill section (separate from the 993px blocks; dialog max 560px, white spinner inside Enviar).
+- Tests: new `tests/ui/ai_prefill_test.php` and `tests/fixtures/ui/ai_prefill_harness.js` (OK 331); `work_order_form_harness.js` + markDirty test (OK 489); narrow edits to `work_order_form_test.php`, `dashboard_test.php`, `work_order_list_test.php`, `app_shell_test.php`, `frontend_serving_test.php`, `frontend_js_test.php`.
+- Verified: `./init.sh` exit 0 -> 123 files, 438 tests, 0 failures, `== Gate passed ==`, no SKIP. `php tests/run.php tests/ui/` 48 tests, 0 failures. Negative checks (a)-(k) of the spec all failed their tests and were restored sha256-identical. `php -S` smoke on 8128: `/`, `/work-orders.html`, `ai-prefill.js` 200 with right types, unauthenticated `POST api/get-work-order-inference` 401 `UNAUTHENTICATED`; port free, no php.exe of this session left.
+- Docs: `ARCHITECTURE.md` (layout, new "AI Prefill dialog" bullet, form / dashboard / list bullets, tests line), `DESIGN.md` (screens 2, 3, 5a), `docs/risks-and-open-questions.md` (new risk). `CONSTRAINTS.md` and `AGENTS.md` unchanged.
+- PENDING (no browser, no LLM key in the agent session; never marked done): the manual browser + live LLM steps listed in the `feature_list.json` evidence (360px dialog, real prefill, unknown room, forced failure, analysing lock, expired session, 1200px, XAMPP after merge).
+- Notes: CRLF files were edited keeping CRLF; no secret read or printed; only `hm_ui_ai_prefill` touched; nothing committed.
+- Status: `passing`, ready for independent validation.
+- Validator 2026-12-07: **accept** (independent). Status set to `accepted`. Browser + live-LLM walkthrough (360px/1200px, XAMPP after merge) remains PENDING for the user; steps in the `feature_list.json` evidence.
