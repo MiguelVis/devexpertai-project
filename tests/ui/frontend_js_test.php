@@ -131,4 +131,13 @@ return [
         assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'work order form harness output: ' . $detail);
         assert_true((int) $m[1] >= 80, 'work order form harness ran only ' . $m[1] . ' assertions.');
     },
+
+    'ai-prefill.js harness passes (validate/outcome/toInitial tables, dialog, analysing lock, form hand-off, failure paths, discard, text only)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/ai_prefill_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'ai prefill harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'ai prefill harness output: ' . $detail);
+        assert_true((int) $m[1] >= 60, 'ai prefill harness ran only ' . $m[1] . ' assertions.');
+    },
 ];

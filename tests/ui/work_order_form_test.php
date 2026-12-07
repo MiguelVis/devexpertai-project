@@ -41,6 +41,13 @@ return [
         }
     },
 
+    '(b2) work-order-form.js documents and honours the markDirty option (ui-ai-prefill)' => function (): void {
+        $js = wof_js();
+        assert_contains('markDirty: true', $js);
+        assert_contains('options.markDirty === true', $js);
+        assert_true(preg_match('/function isDirty\(\) \{\s*if \(markDirty\) \{\s*return true;/', $js) === 1, 'isDirty must return true when markDirty is set.');
+    },
+
     '(c) work-order-form.js loads the priorities from get-priorities and has no fixed priority list' => function (): void {
         $js = wof_js();
         assert_contains("'get-priorities'", $js);
@@ -60,9 +67,9 @@ return [
         assert_true($auth !== false && $shell !== false && $form !== false && $list !== false, 'A head script tag is missing.');
         assert_true($auth < $shell && $shell < $form && $form < $list, 'Head scripts must be auth, shell, work-order-form, work-orders.');
         assert_same(1, substr_count($html, 'work-order-form.js'), 'work-order-form.js is loaded once:');
-        foreach (['index.html', 'login.html'] as $other) {
-            assert_true(!str_contains(wof_source(APP_ROOT . '/public/' . $other), 'work-order-form.js'), "{$other} must not load work-order-form.js yet.");
-        }
+        // ui-ai-prefill: index.html loads the form once too (the AI dialog opens it from the dashboard).
+        assert_same(1, substr_count(wof_source(APP_ROOT . '/public/index.html'), 'work-order-form.js'), 'index.html loads work-order-form.js once:');
+        assert_true(!str_contains(wof_source(APP_ROOT . '/public/login.html'), 'work-order-form.js'), 'login.html must not load work-order-form.js.');
         foreach (['<input', '<select', '<form', '<textarea'] as $forbidden) {
             assert_true(stripos($html, $forbidden) === false, "work-orders.html contains '{$forbidden}': the form is built by the script.");
         }
