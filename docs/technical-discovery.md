@@ -65,7 +65,7 @@ Serving (decided in `bootstrap-project-skeleton`, see `ARCHITECTURE.md`): only `
 ## Testing and Verification
 
 - Plain PHP test scripts for lifecycle rules, ID validation and auth, run by `php tests/run.php` (decided; PHPUnit not approved). Test files are `tests/**/*_test.php` returning `array<string, callable>` and use `tests/lib/assert.php`, not `assert()`. `./init.sh` runs a PHP syntax check plus the runner.
-- An evaluation script that runs the ~20 sample descriptions through the inference endpoint and reports field accuracy, invalid IDs and latency.
+- An evaluation script (`eval/run.php`, feature `ai-evaluation-set`) that runs the 20 sample descriptions of `eval/samples.json` through the same inference path as the endpoint (in-process, one provider per run) and reports field accuracy, invalid IDs and latency; see ARCHITECTURE.md, Evaluation.
 - A manual end-to-end check of the MVP slice on a mobile viewport.
 
 ## Observability

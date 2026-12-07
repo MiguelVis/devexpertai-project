@@ -1,0 +1,1218 @@
+{
+    "schema_version": 1,
+    "generated_at": "2026-12-07T16:09:30Z",
+    "provider": "devexpert",
+    "model": "chat",
+    "set_version": 1,
+    "complete": true,
+    "selected_ids": [
+        "e01",
+        "e02",
+        "e03",
+        "e04",
+        "e05",
+        "e06",
+        "e07",
+        "e08",
+        "e09",
+        "e10",
+        "e11",
+        "e12",
+        "e13",
+        "e14",
+        "e15",
+        "e16",
+        "e17",
+        "e18",
+        "e19",
+        "e20"
+    ],
+    "samples": [
+        {
+            "id": "e01",
+            "tags": [
+                "plain"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "214",
+                    "actual": "214",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Climatización",
+                    "actual": "Climatización",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "AC no enfría",
+                    "actual": "AC no enfría",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 2995,
+            "trace_latency_ms": 2976,
+            "tool_calls": 2,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies"
+            ],
+            "input_tokens": 4438,
+            "output_tokens": 188,
+            "log_row_id": 22
+        },
+        {
+            "id": "e02",
+            "tags": [
+                "self_assign"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "305",
+                    "actual": "305",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Climatización",
+                    "actual": "Climatización",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "AC no enfría",
+                    "actual": "AC no enfría",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Juan García Solo",
+                    "actual": "Juan García Solo",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 2846,
+            "trace_latency_ms": 2829,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3530,
+            "output_tokens": 190,
+            "log_row_id": 23
+        },
+        {
+            "id": "e03",
+            "tags": [
+                "self_assign"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "118",
+                    "actual": "118",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Fontanería",
+                    "actual": "Fontanería",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Grifo gotea",
+                    "actual": "Grifo gotea",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "LOW",
+                    "actual": "LOW",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Sebastián Rodríguez",
+                    "actual": "Sebastián Rodríguez",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 6148,
+            "trace_latency_ms": 6140,
+            "tool_calls": 5,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 2688,
+            "output_tokens": 310,
+            "log_row_id": 24
+        },
+        {
+            "id": "e04",
+            "tags": [
+                "named_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "207",
+                    "actual": "207",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Fontanería",
+                    "actual": "Fontanería",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Atasco en el WC",
+                    "actual": "Atasco en el WC",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Pablo Vázquez González",
+                    "actual": "Pablo Vázquez González",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 2563,
+            "trace_latency_ms": 2549,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3508,
+            "output_tokens": 201,
+            "log_row_id": 25
+        },
+        {
+            "id": "e05",
+            "tags": [
+                "named_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "112",
+                    "actual": "112",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Tecnología",
+                    "actual": "Tecnología",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "TV no funciona",
+                    "actual": "TV no funciona",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "MEDIUM",
+                    "actual": "MEDIUM",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Sebastián Rodríguez",
+                    "actual": "Sebastián Rodríguez",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 4232,
+            "trace_latency_ms": 4227,
+            "tool_calls": 4,
+            "tool_call_names": [
+                "list_locations",
+                "list_assignable_users",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 4658,
+            "output_tokens": 259,
+            "log_row_id": 26
+        },
+        {
+            "id": "e06",
+            "tags": [
+                "ambiguous_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "309",
+                    "actual": "309",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Tecnología",
+                    "actual": "Tecnología",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Wifi no funciona",
+                    "actual": "Wifi no funciona",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3195,
+            "trace_latency_ms": 3181,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3502,
+            "output_tokens": 246,
+            "log_row_id": 27
+        },
+        {
+            "id": "e07",
+            "tags": [
+                "ambiguous_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "120",
+                    "actual": "120",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Iluminación",
+                    "actual": "Iluminación",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Luz principal no funciona",
+                    "actual": "Luz principal no funciona",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 5204,
+            "trace_latency_ms": 5200,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_assignable_users",
+                "list_typologies"
+            ],
+            "input_tokens": 3884,
+            "output_tokens": 459,
+            "log_row_id": 28
+        },
+        {
+            "id": "e08",
+            "tags": [
+                "named_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "215",
+                    "actual": "215",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Iluminación",
+                    "actual": "Iluminación",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Luz baño no funciona",
+                    "actual": "Luz baño no funciona",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "MEDIUM",
+                    "actual": "MEDIUM",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Juan Martín Ruiz",
+                    "actual": "Juan Martín Ruiz",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3692,
+            "trace_latency_ms": 3678,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_assignable_users",
+                "list_typologies"
+            ],
+            "input_tokens": 3519,
+            "output_tokens": 443,
+            "log_row_id": 29
+        },
+        {
+            "id": "e09",
+            "tags": [
+                "unknown_location"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Climatización",
+                    "actual": "Climatización",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "AC no enfría",
+                    "actual": "AC no enfría",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 7364,
+            "trace_latency_ms": 7349,
+            "tool_calls": 5,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 2728,
+            "output_tokens": 466,
+            "log_row_id": 30
+        },
+        {
+            "id": "e10",
+            "tags": [
+                "unknown_location"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Pared",
+                    "actual": "Pared",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Grieta",
+                    "actual": "Grieta",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "MEDIUM",
+                    "actual": "MEDIUM",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3051,
+            "trace_latency_ms": 3035,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3493,
+            "output_tokens": 291,
+            "log_row_id": 31
+        },
+        {
+            "id": "e11",
+            "tags": [
+                "unknown_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "219",
+                    "actual": "219",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Pared",
+                    "actual": "Pared",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Pintura en mal estado",
+                    "actual": "Pintura en mal estado",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "LOW",
+                    "actual": "LOW",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 4473,
+            "trace_latency_ms": 4457,
+            "tool_calls": 5,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 4042,
+            "output_tokens": 380,
+            "log_row_id": 32
+        },
+        {
+            "id": "e12",
+            "tags": [
+                "plain"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "Piscina",
+                    "actual": "Piscina",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Preventivo",
+                    "actual": "Preventivo",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Piscina",
+                    "actual": "Piscina",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Comprobación PH",
+                    "actual": "Comprobación PH",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3278,
+            "trace_latency_ms": 3272,
+            "tool_calls": 4,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 3841,
+            "output_tokens": 360,
+            "log_row_id": 33
+        },
+        {
+            "id": "e13",
+            "tags": [
+                "plain"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "Cocina",
+                    "actual": "Cocina",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Preventivo",
+                    "actual": "Preventivo",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Cocina",
+                    "actual": "Cocina",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Control de plagas",
+                    "actual": "Control de plagas",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3913,
+            "trace_latency_ms": 3899,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 3514,
+            "output_tokens": 366,
+            "log_row_id": 34
+        },
+        {
+            "id": "e14",
+            "tags": [
+                "ambiguous_typology"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "203",
+                    "actual": "203",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Fontanería",
+                    "actual": "Fontanería",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": null,
+                    "actual": "Grifo gotea",
+                    "result": "wrong"
+                },
+                "priority": {
+                    "expected": null,
+                    "actual": "LOW",
+                    "result": "wrong"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 4,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 5461,
+            "trace_latency_ms": 5449,
+            "tool_calls": 2,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies"
+            ],
+            "input_tokens": 3148,
+            "output_tokens": 936,
+            "log_row_id": 35
+        },
+        {
+            "id": "e15",
+            "tags": [
+                "ambiguous_typology"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "220",
+                    "actual": "220",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": null,
+                    "result": "missing"
+                },
+                "level2": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 5,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 8143,
+            "trace_latency_ms": 8129,
+            "tool_calls": 6,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_typologies",
+                "list_assignable_users",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 2970,
+            "output_tokens": 1088,
+            "log_row_id": 36
+        },
+        {
+            "id": "e16",
+            "tags": [
+                "ambiguous_typology"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "108",
+                    "actual": "108",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3880,
+            "trace_latency_ms": 3865,
+            "tool_calls": 2,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies"
+            ],
+            "input_tokens": 3446,
+            "output_tokens": 338,
+            "log_row_id": 37
+        },
+        {
+            "id": "e17",
+            "tags": [
+                "plain"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "316",
+                    "actual": "316",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Petición",
+                    "actual": "Petición",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Menaje",
+                    "actual": "Menaje",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Secador de pelo",
+                    "actual": "Secador de pelo",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "LOW",
+                    "actual": "LOW",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3132,
+            "trace_latency_ms": 3127,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3558,
+            "output_tokens": 321,
+            "log_row_id": 38
+        },
+        {
+            "id": "e18",
+            "tags": [
+                "self_assign"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "102",
+                    "actual": "102",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Petición",
+                    "actual": "Petición",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Aseo",
+                    "actual": "Aseo",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Gel de ducha",
+                    "actual": "Gel de ducha",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Sebastián Rodríguez",
+                    "actual": "Sebastián Rodríguez",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 4400,
+            "trace_latency_ms": 4383,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3786,
+            "output_tokens": 626,
+            "log_row_id": 39
+        },
+        {
+            "id": "e19",
+            "tags": [
+                "named_technician"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "208",
+                    "actual": "208",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Preventivo",
+                    "actual": "Preventivo",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Habitación",
+                    "actual": "Habitación",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Comprobación general",
+                    "actual": "Comprobación general",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "MEDIUM",
+                    "actual": "MEDIUM",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": "Pablo Vázquez González",
+                    "actual": "Pablo Vázquez González",
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 5281,
+            "trace_latency_ms": 5265,
+            "tool_calls": 5,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users",
+                "list_typologies",
+                "list_typologies"
+            ],
+            "input_tokens": 2559,
+            "output_tokens": 312,
+            "log_row_id": 40
+        },
+        {
+            "id": "e20",
+            "tags": [
+                "plain"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": "Gimnasio",
+                    "actual": "Gimnasio",
+                    "result": "correct"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Climatización",
+                    "actual": "Climatización",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "Ruido en el aire acondicionado",
+                    "actual": "Ruido en el aire acondicionado",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "MEDIUM",
+                    "actual": "MEDIUM",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 6,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 3557,
+            "trace_latency_ms": 3543,
+            "tool_calls": 3,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies",
+                "list_assignable_users"
+            ],
+            "input_tokens": 3536,
+            "output_tokens": 246,
+            "log_row_id": 41
+        }
+    ],
+    "summary": {
+        "samples_selected": 20,
+        "samples_ok": 20,
+        "samples_error": 0,
+        "samples_not_run": 0,
+        "fields": {
+            "location": {
+                "correct": 20,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            },
+            "level1": {
+                "correct": 19,
+                "wrong": 0,
+                "missing": 1,
+                "error": 0,
+                "accuracy": 0.95
+            },
+            "level2": {
+                "correct": 20,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            },
+            "level3": {
+                "correct": 19,
+                "wrong": 1,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 0.95
+            },
+            "priority": {
+                "correct": 19,
+                "wrong": 1,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 0.95
+            },
+            "assignee": {
+                "correct": 20,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            }
+        },
+        "overall": {
+            "correct": 117,
+            "total": 120,
+            "accuracy": 0.975
+        },
+        "counts": {
+            "wrong": 2,
+            "missing": 1,
+            "error": 0
+        },
+        "invalid_ids": {
+            "proposed": 0,
+            "proposed_unknown_samples": 0,
+            "returned": 0
+        },
+        "latency": {
+            "samples": 20,
+            "min_ms": 2563,
+            "median_ms": 3897,
+            "max_ms": 8143,
+            "over_limit": 0
+        },
+        "tools": {
+            "tool_calls": 70,
+            "input_tokens": 70348,
+            "output_tokens": 8026
+        }
+    },
+    "targets": {
+        "evaluated": true,
+        "accuracy": {
+            "target": ">= 80%",
+            "value": 0.975,
+            "status": "PASS"
+        },
+        "invalid_ids": {
+            "target": "0 proposed ids rejected, 0 returned",
+            "value": 0,
+            "status": "PASS"
+        },
+        "latency": {
+            "target": "<= 15000 ms (max)",
+            "value": 8143,
+            "status": "PASS"
+        },
+        "pass": true
+    }
+}
