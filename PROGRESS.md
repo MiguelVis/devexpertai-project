@@ -698,6 +698,12 @@
 - The first Sonnet session for the form ended early (the orchestrator started the implementer in the background and exited); a retry was stopped on purpose. The worktree `feature/ui-create-work-order-manual` keeps uncommitted partial work and the planner's spec; it resumes after `api-get-priorities` is merged (commit that work first, then merge `poc-mvp`).
 - Next: `api-get-priorities`, then resume `ui-create-work-order-manual`.
 
+### Session 019 (ui-work-order-list under XAMPP)
+
+- Date: 2026-12-07
+- The user checked the work order list at `http://localhost/devexpertai/` (cards at 360px, table at 1200px): passed. All `ui-work-order-list` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
+- `api-get-priorities` accepted on its branch (all-Sonnet run, $1.70); `api-logout` in progress; `ui-create-work-order-manual` waits for the priorities PR.
+
 ### api-get-priorities (implementer, 2026-12-07)
 
 - Worktree `feature/api-get-priorities`, database `hm_api_get_priorities`, smoke port 8133. Spec: `docs/specs/api-get-priorities.md`.
