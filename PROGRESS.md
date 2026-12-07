@@ -756,3 +756,4 @@
 - PENDING (no browser available): manual steps listed in the `feature_list.json` evidence (360px logout, back button incl. bfcache on both pages, 1200px sidebar bottom, keyboard, 401 replay, server stopped, XAMPP after merge).
 - Status: `passing`, ready for independent validation. Nothing committed. Note: CRLF files were edited keeping CRLF.
 - Validator 2026-12-07: **accept**. Status set to `accepted`. Manual browser steps (360px/1200px, back button and bfcache, keyboard, 401 replay, server stopped, XAMPP after merge) stay PENDING for the user.
+- Browser check under `php -S` (user, 2026-12-07): reported as passed (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP after merge.
