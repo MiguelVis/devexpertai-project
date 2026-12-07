@@ -679,14 +679,16 @@
     "user_visible_behavior": "The user writes a description, picks a location, L1→L2→L3 (priority fills from the L3 default and can be changed) and an optional assignee, saves, and sees the new order in the list.",
     "depends_on": [
       "ui-app-shell",
-      "api-create-work-order"
+      "api-create-work-order",
+      "api-get-priorities"
     ],
     "status": "not_started",
     "verification": [
-      "Manual at 360px: changing L1 resets L2/L3; choosing L3 sets priority; saving shows the order with the correct status"
+      "Manual at 360px: changing L1 resets L2/L3; choosing L3 sets priority; saving shows the order with the correct status",
+      "Test: the priority options and their names come from POST get-priorities; the form has no fixed priority list"
     ],
     "evidence": [],
-    "notes": "The form is reused by the AI flow and by edit. DESIGN.md core screen 5b (Stitch 05-new-work-order.png): dialog form, no status field on create, no attachments."
+    "notes": "The form is reused by the AI flow and by edit. DESIGN.md core screen 5b (Stitch 05-new-work-order.png): dialog form, no status field on create, no attachments. User decision 2026-12-07: priority options and names come from the endpoint get-priorities (feature api-get-priorities), not a fixed map."
   },
   {
     "id": "ui-ai-prefill",
@@ -771,5 +773,22 @@
     ],
     "evidence": [],
     "notes": ""
+  },
+  {
+    "id": "api-get-priorities",
+    "area": "work-orders",
+    "title": "List priorities",
+    "user_visible_behavior": "POST /get-priorities returns every priority with its code and name, ordered by sort order (HIGH, MEDIUM, LOW), so forms never hard-code priority options or names.",
+    "depends_on": [
+      "api-token-guard"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Test: returns every priority with code and name matching the database, in sort order",
+      "Test: no token gives 401; GET gives 405; an unreadable body gives 400 INVALID_JSON",
+      "Test: the query lives in a read-only class under src/Catalog/ (explicit columns, no writes, no I/O)"
+    ],
+    "evidence": [],
+    "notes": "User decision 2026-12-07: the manual form takes priority options and names from an endpoint, not a fixed map. Same pattern as get-location-types. No MCP tool in this feature (priorities already appear as {code, name} in work-order tool results). Appended at the end of the list so existing feature indexes and dev-server ports do not shift."
   }
 ]

@@ -690,3 +690,10 @@
 - Date: 2026-12-06
 - User decision after a second usage review (feature-flow subagents were 64% of usage; about half of each recent session was still Opus): the headless session command in `.agents/skills/github-flow/SKILL.md` now passes `--model sonnet`, so the orchestrator runs on Sonnet. `validator` has no model line and inherits the session model, so it runs on Sonnet too (the user chose this over pinning it to Opus with `model: opus`). Applies to sessions started after this commit reaches `poc-mvp`.
 - Watch: if validator quality drops (missed defects, weaker mutation checks), pin it with `model: opus` in `.claude/agents/validator.md`.
+
+### Session 018 (priorities endpoint)
+
+- Date: 2026-12-07
+- User decision while `ui-create-work-order-manual` was in progress: the priority options and names in the form come from an endpoint, not a fixed Baja/Media/Alta map. No priorities route exists, so a new feature `api-get-priorities` (POST `get-priorities`) is added at the end of `feature_list.json`; `ui-create-work-order-manual` now depends on it and tests that the form has no fixed list. The other two planner defaults of that feature stay (single grouped 'Ubicación' select; save-timeout note without idempotency).
+- The first Sonnet session for the form ended early (the orchestrator started the implementer in the background and exited); a retry was stopped on purpose. The worktree `feature/ui-create-work-order-manual` keeps uncommitted partial work and the planner's spec; it resumes after `api-get-priorities` is merged (commit that work first, then merge `poc-mvp`).
+- Next: `api-get-priorities`, then resume `ui-create-work-order-manual`.
