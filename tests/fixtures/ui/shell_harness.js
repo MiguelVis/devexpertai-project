@@ -140,11 +140,11 @@ function makeEnv(options) {
     body: body,
     getElementById(id) { return byId(id); },
     querySelectorAll(selector) {
-      const m = /^\[([a-z-]+)\]$/.exec(selector);
+      const m = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(selector);
       if (!m) {
         throw new Error('unsupported selector ' + selector);
       }
-      return elements.filter((e) => e.hasAttribute(m[1]));
+      return elements.filter((e) => (m[2] === undefined ? e.hasAttribute(m[1]) : e.getAttribute(m[1]) === m[2]));
     },
     addEventListener(type, fn) { (env.docListeners[type] || (env.docListeners[type] = [])).push(fn); },
     get cookie() { env.cookieReads++; return ''; },
@@ -377,6 +377,33 @@ test('shell.js touches no storage, cookie, console, fetch or API', () => {
   same(env.storageTouches, 0, 'shell.js touched storage');
   clean(env, 'spies');
 });
+
+test('the logout item calls HM.auth.logout once per press, prevents default and leaves the menu alone', () => {
+  for (const page of Object.keys(PAGES)) {
+    const env = makeEnv({ page: page, stored: json(GOOD) });
+    const items = env.elements.filter((e) => e.getAttribute('data-action') === 'logout');
+    same(items.length, 1, page + ': logout items');
+    same(items[0].tagName, 'BUTTON', page + ': logout element');
+    same(items[0].listenerCount('click'), 1, page + ': one click listener');
+    let calls = 0;
+    env.HM.auth.logout = () => { calls++; return Promise.resolve(); };
+    env.byId('hm-menu-toggle').fire('click');
+    isOpen(env, page + ': open before logout');
+    let prevented = 0;
+    items[0].fire('click', { type: 'click', preventDefault() { prevented++; } });
+    same(calls, 1, page + ': logout calls');
+    same(prevented, 1, page + ': preventDefault');
+    isOpen(env, page + ': menu untouched by logout');
+    clean(env, page + ' logout');
+  }
+});
+
+test('no session: the logout item is not wired', () => {
+  const env = makeEnv({ stored: undefined });
+  const item = env.elements.find((e) => e.getAttribute('data-action') === 'logout');
+  same(item.listenerCount('click'), 0, 'not wired');
+});
+
 
 (async () => {
   for (const [name, fn] of tests) {

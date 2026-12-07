@@ -1,7 +1,7 @@
 <?php
 // Connection-free static checks of the app shell (feature ui-app-shell): every guarded page in
 // public/ holds the same top bar + side menu block between <!-- hm-shell:start --> and
-// <!-- hm-shell:end -->, with the binding structure of docs/specs/ui-app-shell.md, no logout or
+// <!-- hm-shell:end -->, with the binding structure of docs/specs/ui-app-shell.md, one logout item (ui-logout) and no
 // later-feature extras, the active page in body[data-page], and shell.js loaded after the guard.
 
 declare(strict_types=1);
@@ -189,6 +189,19 @@ return [
         }
         assert_same(2, $xpath->query('//nav[@id="hm-sidebar"]//a')->length, 'links in the sidebar:');
 
+        // The logout item (ui-logout): one button inside the nav, after both links, with the logout icon.
+        $logout = shell_one($xpath, '//*[@data-action="logout"]', 'logout item');
+        assert_same('button', strtolower($logout->tagName), 'logout item element:');
+        assert_same('button', $logout->getAttribute('type'), 'logout type:');
+        shell_assert_classes($logout, ['w3-bar-item', 'w3-button', 'hm-nav-item', 'hm-logout'], 'logout item');
+        assert_true(!$logout->hasAttribute('aria-current') && !$logout->hasAttribute('data-nav'), 'logout item must not be a navigation item.');
+        shell_assert_icon($xpath, $logout, 'logout', 'logout item');
+        assert_same('logout Cerrar sesión', shell_text($logout), 'logout text:');
+        $footer = $logout->parentNode;
+        assert_true($footer instanceof DOMElement && in_array('hm-sidebar-footer', shell_classes($footer), true), 'logout must sit in .hm-sidebar-footer.');
+        assert_true($footer->parentNode->isSameNode($sidebar), '.hm-sidebar-footer must sit directly in #hm-sidebar.');
+        assert_same(1, $xpath->query('//nav[@id="hm-sidebar"]/a[last()]/following-sibling::div[contains(concat(" ", normalize-space(@class), " "), " hm-sidebar-footer ")]')->length, 'footer must follow the links:');
+
         $names = $xpath->query('//*[@data-shell-name]');
         assert_same(2, $names->length, '[data-shell-name] count:');
         $initials = $xpath->query('//*[@data-shell-initials]');
@@ -211,16 +224,18 @@ return [
 
         // Only the shell's own icons: page content (e.g. the dashboard's) has icons of its own.
         $icons = $xpath->query('(//nav[@id="hm-sidebar"] | //header[contains(concat(" ", normalize-space(@class), " "), " hm-topbar ")])//span[contains(concat(" ", normalize-space(@class), " "), " material-symbols-outlined ")]');
-        assert_same(4, $icons->length, 'shell icons (menu, close, space_dashboard, assignment):');
+        assert_same(5, $icons->length, 'shell icons (menu, close, space_dashboard, assignment, logout):');
         foreach ($icons as $icon) {
             assert_same('true', $icon->getAttribute('aria-hidden'), 'icon ' . shell_text($icon) . ' aria-hidden:');
         }
     },
 
-    '(d) guarded pages have no logout, later-feature or Stitch-only extras' => function (): void {
+    '(d) guarded pages have no later-feature or Stitch-only extras (one logout item is allowed)' => function (): void {
         foreach (shell_guarded_pages() as $name => $path) {
             $html = shell_source($path);
-            foreach (['Cerrar sesión', 'logout', 'Nuevo parte', 'Online', 'MCP', 'Versión', 'Supervisor', 'Grand Hotel'] as $forbidden) {
+            assert_same(1, substr_count($html, 'Cerrar sesión'), "{$name} 'Cerrar sesión' count:");
+            assert_same(1, substr_count($html, 'data-action="logout"'), "{$name} logout action count:");
+            foreach (['Nuevo parte', 'Online', 'MCP', 'Versión', 'Supervisor', 'Grand Hotel'] as $forbidden) {
                 // "Nuevo parte" belongs to the work order list (ui-work-order-list); every other word stays forbidden.
                 if ($forbidden === 'Nuevo parte' && $name === 'work-orders.html') {
                     continue;

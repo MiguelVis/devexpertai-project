@@ -6,8 +6,11 @@
      HM.auth.clearSession()
      HM.auth.redirectToLogin(reason)  reason 'expired' adds ?session=expired
      HM.auth.requireSession()   the session, or clears the key and redirects to login
+     HM.auth.logout()           clears the session, best-effort POST api/logout (5 s), then login.html
+                                (no expired notice); a second call returns the same Promise
      HM.api.post(endpoint, body, options)  Promise<{ok, status, data, error}>
-   A <script> tag with the data-require-session attribute runs requireSession() at load.
+   A <script> tag with the data-require-session attribute runs requireSession() at load and, on
+   pageshow with event.persisted (back/forward cache), runs it again if the session is not valid.
    This is the only file that touches localStorage. The token goes only into the hm.session key
    and the Authorization header: never into a URL, the DOM, the console or an error message. */
 (function () {
@@ -18,6 +21,7 @@
   const EXPIRES_PATTERN = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
   const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
   const TIMEOUT_MS = 20000;
+  const LOGOUT_TIMEOUT_MS = 5000;
 
   const script = document.currentScript;
   // auth.js lives at <root>/assets/js/auth.js, so the app root is two folders up.
@@ -205,17 +209,63 @@
     return result;
   }
 
+  let logoutPromise = null;
+
+  // Local logout first (it cannot be blocked), then a best-effort revoke that swallows every
+  // outcome, then always the login screen without an expired notice. Not HM.api.post: its 401
+  // handling would send the user to login.html?session=expired.
+  function logout() {
+    if (logoutPromise !== null) {
+      return logoutPromise;
+    }
+    const session = getSession();
+    clearSession();
+    logoutPromise = (async function () {
+      const timer = { id: null };
+      try {
+        if (session !== null) {
+          const controller = new AbortController();
+          timer.id = setTimeout(function () { controller.abort(); }, LOGOUT_TIMEOUT_MS);
+          await window.fetch(appUrl('api/logout'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.token },
+            body: '{}',
+            cache: 'no-store',
+            signal: controller.signal
+          });
+        }
+      } catch (e) {
+        // Server unreachable, timeout or any error: the local session is already gone.
+      } finally {
+        if (timer.id !== null) {
+          clearTimeout(timer.id);
+        }
+        redirectToLogin('');
+      }
+    })();
+    return logoutPromise;
+  }
+
   HM.appUrl = appUrl;
   HM.auth = {
     getSession: getSession,
     saveSession: saveSession,
     clearSession: clearSession,
     redirectToLogin: redirectToLogin,
-    requireSession: requireSession
+    requireSession: requireSession,
+    logout: logout
   };
   HM.api = { post: post };
 
   if (script && typeof script.hasAttribute === 'function' && script.hasAttribute('data-require-session')) {
     requireSession();
+    // A page restored from the back/forward cache does not re-run the guard above.
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener('pageshow', function (event) {
+        if (event && event.persisted && readStored().state !== 'valid') {
+          requireSession();
+        }
+      });
+    }
   }
 })();
