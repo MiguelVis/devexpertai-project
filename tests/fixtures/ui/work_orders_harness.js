@@ -157,6 +157,14 @@ function makeEnv(options) {
   const document = {
     currentScript: { src: ROOT + 'assets/js/auth.js', hasAttribute(name) { return name === 'data-require-session'; } },
     getElementById(id) { return els.get(id) || null; },
+    // Only the [attribute="value"] selector the page script uses (the page's elements that have an id).
+    querySelectorAll(selector) {
+      const m = /^\[([\w-]+)="([^"]*)"\]$/.exec(selector);
+      if (!m) {
+        throw new Error('unsupported selector ' + selector);
+      }
+      return Array.from(els.values()).filter((n) => n.getAttribute(m[1]) === m[2]);
+    },
     createElement(tag) { const made = makeElement(env, tag, {}); env.created.push(made); return made; },
     addEventListener() {},
     get cookie() { env.cookieReads++; return ''; },
@@ -528,7 +536,7 @@ test('API text appears only as text: markup in names is never parsed', async () 
   same(findAll(row, (n) => n.tagName === 'IMG' || n.tagName === 'SCRIPT').length, 0, 'no element created from API text');
 });
 
-test('Ver, Nuevo parte and the FAB are inert', async () => {
+test('Ver and the FAB are inert; both Nuevo parte buttons have exactly one listener and need the form component', async () => {
   const env = makeEnv({ script: [success(clone())] });
   await flush();
   const isView = (n) => n.getAttribute('data-action') === 'view-work-order';
@@ -542,9 +550,13 @@ test('Ver, Nuevo parte and the FAB are inert', async () => {
     same(b.listenerCount(), 0, 'Ver has no listener');
     ok(!b.hasAttribute('disabled') && !b.hasAttribute('href'), 'Ver not disabled, no href');
   }
+  same(env.el('hm-fab-ai').listenerCount(), 0, 'the FAB has no listener');
+  for (const id of ['hm-new-work-order', 'list-empty-new']) {
+    same(env.el(id).listenerCount(), 1, id + ' has exactly one listener');
+  }
+  ok(env.HM.workOrderForm === undefined, 'the form component is not part of this page script');
   for (const id of ['hm-new-work-order', 'list-empty-new', 'hm-fab-ai']) {
-    same(env.el(id).listenerCount(), 0, id + ' has no listener');
-    env.el(id).fire('click');
+    env.el(id).fire('click'); // without HM.workOrderForm a click must do nothing and not throw
   }
   for (const b of buttons) {
     b.fire('click');
@@ -553,6 +565,60 @@ test('Ver, Nuevo parte and the FAB are inert', async () => {
   same(env.replaced, [], 'no navigation from any click');
   same(env.el('list-retry').listenerCount(), 1, 'only Reintentar has a listener');
   ok(env.created.every((n) => n.listenerCount() === 0), 'no created element has a listener');
+});
+
+test('Nuevo parte opens the form in create mode with the pressed button as trigger; onSaved reloads the list', async () => {
+  const env = makeEnv({ script: [success(clone()), success({ work_orders: [] })] });
+  await flush();
+  const opened = [];
+  env.HM.workOrderForm = { open(options) { opened.push(options); return { close() {} }; } };
+  env.el('hm-new-work-order').fire('click');
+  env.el('list-empty-new').fire('click');
+  same(opened.length, 2, 'one open per press');
+  ok(opened[0].mode === 'create' && opened[0].trigger === env.el('hm-new-work-order'), 'toolbar button: create mode and trigger');
+  ok(opened[1].mode === 'create' && opened[1].trigger === env.el('list-empty-new'), 'empty-state button: create mode and trigger');
+  ok(typeof opened[0].onSaved === 'function' && opened[0].initial === undefined, 'onSaved given, no initial values');
+  same(env.calls.length, 1, 'opening the form calls no endpoint from the page script');
+  opened[0].onSaved({ id: 1 });
+  await flush();
+  same(env.calls.length, 2, 'onSaved reloads the list');
+  same(env.calls[1].endpoint, 'get-work-orders', 'reload endpoint');
+  same(shown(env), EMPTY, 'the reloaded list is rendered');
+});
+
+test('a save finishing while a load is in flight reloads once more when that load settles', async () => {
+  const slow = deferred();
+  const env = makeEnv({ script: [success(clone()), slow, success({ work_orders: [] })] });
+  await flush();
+  const opened = [];
+  env.HM.workOrderForm = { open(options) { opened.push(options); return { close() {} }; } };
+  env.el('hm-new-work-order').fire('click');
+  env.HM.workOrders.load();
+  same(env.calls.length, 2, 'a load is in flight');
+  opened[0].onSaved({ id: 1 });
+  opened[0].onSaved({ id: 2 });
+  same(env.calls.length, 2, 'no concurrent request while busy');
+  slow.resolve(success(clone()));
+  await flush();
+  same(env.calls.length, 3, 'exactly one extra load after the first settles');
+  same(shown(env), EMPTY, 'the last load wins');
+  await flush();
+  same(env.calls.length, 3, 'nothing further is pending');
+});
+
+test('a save finishing while a load fails still reloads once', async () => {
+  const slow = deferred();
+  const env = makeEnv({ script: [success(clone()), slow, success(clone())] });
+  await flush();
+  let saved = null;
+  env.HM.workOrderForm = { open(options) { saved = options.onSaved; return { close() {} }; } };
+  env.el('hm-new-work-order').fire('click');
+  env.HM.workOrders.load();
+  saved({ id: 1 });
+  slow.reject(new Error('boom'));
+  await flush();
+  same(env.calls.length, 3, 'one extra load after the failed one');
+  same(shown(env), LIST, 'the list is shown again');
 });
 
 test('no storage, cookie, console, direct fetch or other endpoint at any point', async () => {

@@ -751,3 +751,214 @@ body[data-page="work-orders"] .hm-content {
     display: block;
   }
 }
+
+/* ---------- Work order form (DESIGN.md core screen 5b; feature ui-create-work-order-manual) ----------
+   A w3-modal dialog built by work-order-form.js: teal header, scrolling body, light footer. One column by
+   default, two from 993px. White on #009688 is only AA for large bold text, so the title is 19px bold. */
+
+.hm-wof-modal {
+  padding-top: 8px;
+}
+
+.hm-wof-dialog {
+  box-sizing: border-box;
+  width: 96%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 96vh;
+  background-color: #ffffff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.hm-wof-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 56px;
+  padding: 0 4px 0 16px;
+  background-color: #009688;
+  color: #ffffff;
+}
+
+.hm-wof-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.hm-wof-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.hm-wof-close:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.hm-wof-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.hm-wof-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 16px;
+}
+
+.hm-wof-grid .hm-field {
+  min-width: 0;
+}
+
+.hm-wof-grid select.hm-input,
+.hm-wof-grid textarea.hm-input {
+  width: 100%;
+  font-family: inherit;
+}
+
+.hm-wof-description {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.hm-required {
+  color: #C62828;
+  font-weight: 700;
+}
+
+.hm-wof-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: #f4f6f8;
+  border-top: 1px solid #cfd8dc;
+}
+
+.hm-wof-footer .w3-button,
+.hm-wof-footer .hm-button-primary,
+.hm-wof-confirm-actions .w3-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-wof-footer .hm-button-primary {
+  border: 0;
+  border-radius: 4px;
+}
+
+.hm-wof-footer .w3-button:focus-visible,
+.hm-wof-confirm-actions .w3-button:focus-visible,
+.hm-wof-input:focus-visible,
+.hm-wof-grid .hm-input:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+.hm-wof-load-error {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* The confirmation sits above the form dialog. */
+.hm-wof-confirm-modal {
+  z-index: 5;
+}
+
+.hm-wof-confirm {
+  box-sizing: border-box;
+  width: 92%;
+  max-width: 400px;
+  margin: 15vh auto 0;
+  padding: 16px;
+  background-color: #ffffff;
+  border-radius: 4px;
+}
+
+.hm-wof-confirm-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #282A35;
+}
+
+.hm-wof-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.hm-wof-confirm-actions .hm-wof-discard,
+.hm-wof-confirm-actions .hm-wof-discard:hover {
+  background-color: #C62828 !important;
+  color: #ffffff !important;
+  border: 0;
+}
+
+.hm-toast-region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 88px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.hm-toast {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 12px 20px;
+  border-radius: 4px;
+  background-color: #282A35;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 993px) {
+  .hm-wof-modal {
+    padding-top: 40px;
+  }
+
+  .hm-wof-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-wof-grid .hm-field-wide {
+    grid-column: 1 / -1;
+  }
+}

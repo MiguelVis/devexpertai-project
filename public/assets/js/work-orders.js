@@ -3,8 +3,9 @@
    them; the DOM wiring runs only when the page has #list-content. The rows are exactly what
    get-work-orders returned, in the order returned: nothing is sorted, filtered or recomputed here, and
    the status / priority names are the API's. The error panel's copy is fixed text in work-orders.html.
-   "Ver", "Nuevo parte" and the floating button are inert here: no listener is attached to them
-   (ui-work-order-detail, ui-create-work-order-manual and ui-ai-prefill wire them). */
+   Both "Nuevo parte" buttons ([data-action="new-manual"]) open HM.workOrderForm (work-order-form.js,
+   loaded before this file) and the list reloads after a save. "Ver" and the floating button stay
+   inert here: no listener is attached to them (ui-work-order-detail and ui-ai-prefill wire them). */
 (function () {
   'use strict';
 
@@ -125,6 +126,7 @@
   const cards = document.getElementById('list-cards');
   const rows = document.getElementById('list-rows');
   let busy = false;
+  let reloadPending = false; // a save finished while a load was in flight: load once more when it settles
 
   function show(state) {
     loading.hidden = state !== 'loading';
@@ -273,17 +275,45 @@
       function (result) {
         busy = false;
         settle(result);
+        loadAgain();
       },
       function () {
         busy = false;
         show('error');
+        loadAgain();
       }
     );
+  }
+
+  function loadAgain() {
+    if (reloadPending) {
+      reloadPending = false;
+      load();
+    }
+  }
+
+  // Called after the form saved a work order: the new order must not be missing from the list.
+  function reloadAfterSave() {
+    if (busy) {
+      reloadPending = true;
+    } else {
+      load();
+    }
   }
 
   retry.addEventListener('click', function () {
     load();
   });
+
+  const newButtons = document.querySelectorAll('[data-action="new-manual"]');
+  for (let i = 0; i < newButtons.length; i++) {
+    const trigger = newButtons[i];
+    trigger.addEventListener('click', function () {
+      if (HM.workOrderForm) {
+        HM.workOrderForm.open({ mode: 'create', trigger: trigger, onSaved: reloadAfterSave });
+      }
+    });
+  }
 
   HM.workOrders.load = load;
   load();

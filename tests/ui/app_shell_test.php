@@ -261,11 +261,12 @@ return [
                 $srcs[] = $script->getAttribute('src');
             }
             // index.html (ui-dashboard) loads exactly one more deferred page script after shell.js.
-            // work-orders.html (ui-work-order-list) loads work-orders.js the same way.
-            $pageScripts = ['index.html' => 'assets/js/dashboard.js', 'work-orders.html' => 'assets/js/work-orders.js'];
+            // work-orders.html (ui-work-order-list) loads work-orders.js the same way, after the work order
+            // form component work-order-form.js (ui-create-work-order-manual).
+            $pageScripts = ['index.html' => ['assets/js/dashboard.js'], 'work-orders.html' => ['assets/js/work-order-form.js', 'assets/js/work-orders.js']];
             $expectedSrcs = ['assets/js/auth.js', 'assets/js/shell.js'];
             if (isset($pageScripts[$name])) {
-                $expectedSrcs[] = $pageScripts[$name];
+                $expectedSrcs = array_merge($expectedSrcs, $pageScripts[$name]);
             }
             assert_same($expectedSrcs, $srcs, "{$name} <head> scripts:");
             $auth = $scripts->item(0);
@@ -273,8 +274,8 @@ return [
             assert_true($auth->hasAttribute('data-require-session'), "{$name}: auth.js lacks data-require-session.");
             assert_true(!$auth->hasAttribute('defer') && !$auth->hasAttribute('async'), "{$name}: auth.js must not be deferred.");
             assert_true($shell->hasAttribute('defer') && !$shell->hasAttribute('async'), "{$name}: shell.js must load with defer.");
-            if (isset($pageScripts[$name])) {
-                $page = $scripts->item(2);
+            foreach (array_keys($pageScripts[$name] ?? []) as $i) {
+                $page = $scripts->item(2 + $i);
                 assert_true($page->hasAttribute('defer') && !$page->hasAttribute('async'), "{$name}: the page script must load with defer.");
             }
             assert_same(0, $xpath->query('//body//script')->length, "{$name}: no scripts in <body>:");
