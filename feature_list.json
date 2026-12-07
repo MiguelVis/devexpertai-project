@@ -783,13 +783,21 @@
     "depends_on": [
       "api-token-guard"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: returns every priority with code and name matching the database, in sort order",
       "Test: no token gives 401; GET gives 405; an unreadable body gives 400 INVALID_JSON",
       "Test: the query lives in a read-only class under src/Catalog/ (explicit columns, no writes, no I/O)"
     ],
-    "evidence": [],
+    "evidence": [
+      "./init.sh: Syntax check 119 files, 0 errors; 412 tests, 0 failures; == Gate passed ==; 0 SKIP lines (db hm_api_get_priorities).",
+      "php tests/run.php priority_catalog: 12 tests, 0 failures; php tests/run.php api: 210 tests, 0 failures.",
+      "Ten route-pin tests updated (fourteen routes, get-priorities last); no 'thirteen' left in tests/.",
+      "Negative checks (files restored, checksums identical): (a) route unwrapped from ProtectedEndpoint: token_guard Scenario 6 and priority_catalog Scenarios 5, 3, 3 live, 7 FAIL; (b) ORDER BY sort_order ASC and ORDER BY id: Scenarios 6, 1 class, 1 routes, 2, 7 FAIL; (c) id added to SELECT and items: Scenarios 6, 1 class, 1 routes, 2, 7 FAIL; (d) SELECT *: location_catalog src/Catalog scan FAILs; (e) hard-coded 'HIGH' in the class: Scenarios 6, 1, 2, 7 FAIL.",
+      "Manual smoke on 127.0.0.1:8133 against hm_api_get_priorities only (random in-memory passwords): login 200; get-priorities 200 {\"priorities\":[{\"code\":\"HIGH\",\"name\":\"Alta\"},{\"code\":\"MEDIUM\",\"name\":\"Media\"},{\"code\":\"LOW\",\"name\":\"Baja\"}]}; no token 401 UNAUTHENTICATED; GET 405 Allow: POST; {bad 400 INVALID_JSON. Server stopped, schema re-applied (baseline).",
+      "Real passwords and keys were never read into output; only hm_api_get_priorities was touched.",
+      "Independent validation 2026-12-07: accept. ./init.sh re-run: 412 tests, 0 failures, gate passed, no SKIP; priority_catalog 12 tests, 0 failures. Diff reviewed against spec; negative checks and 8133 smoke taken from implementer evidence."
+    ],
     "notes": "User decision 2026-12-07: the manual form takes priority options and names from an endpoint, not a fixed map. Same pattern as get-location-types. No MCP tool in this feature (priorities already appear as {code, name} in work-order tool results). Appended at the end of the list so existing feature indexes and dev-server ports do not shift."
   }
 ]

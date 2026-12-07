@@ -703,3 +703,13 @@
 - Date: 2026-12-07
 - The user checked the work order list at `http://localhost/devexpertai/` (cards at 360px, table at 1200px): passed. All `ui-work-order-list` manual checks are done; evidence in `feature_list.json`; its risks entry removed.
 - `api-get-priorities` accepted on its branch (all-Sonnet run, $1.70); `api-logout` in progress; `ui-create-work-order-manual` waits for the priorities PR.
+
+### api-get-priorities (implementer, 2026-12-07)
+
+- Worktree `feature/api-get-priorities`, database `hm_api_get_priorities`, smoke port 8133. Spec: `docs/specs/api-get-priorities.md`.
+- Implemented: protected `POST api/get-priorities` (body ignored) returning `{"priorities":[{"code","name"},...]}` from `SELECT code, name FROM priorities ORDER BY sort_order DESC` (HIGH, MEDIUM, LOW), no id, no 422. New `src/Catalog/PriorityCatalog.php` (the `LocationCatalog` pattern, no hard-coded codes or names) and the route registered last in `src/Api/routes.php`. Schema, seed, Router, guard, other catalogs, tools and UI unchanged.
+- Tests: new `tests/api/priority_catalog_test.php` (12 tests, scenarios 1-7); ten route-pin tests updated to fourteen routes (`router`, `login`, `create_work_order`, `location_catalog`, `typology_catalog`, `user_catalog`, `work_order_detail`, `work_order_inference`, `work_order_list`, `work_order_summary`).
+- Verification: `./init.sh` -> 119 files, 0 syntax errors; 412 tests, 0 failures; `== Gate passed ==`; 0 SKIP. `php tests/run.php priority_catalog` 12/0; `php tests/run.php api` 210/0. Five negative checks (route unwrapped, ASC / `ORDER BY id`, id added, `SELECT *`, hard-coded `'HIGH'`) each failed tests and the files were restored identical (details in `feature_list.json`). Smoke on 127.0.0.1:8133: login 200, get-priorities 200 with the contract body, no token 401, GET 405 `Allow: POST`, `{bad` 400 `INVALID_JSON`; server stopped, schema re-applied.
+- Docs: `ARCHITECTURE.md` (layout, "Priority catalog" API bullet, Verification bullet, Domain values clause), `CONSTRAINTS.md` (catalog rule lists priorities).
+- Notes: working-tree files are CRLF; edits kept the existing endings, new files are LF. Scratch scripts only in the session scratchpad. Nothing committed.
+- Status: `passing`, ready for independent validation. Next: resume `ui-create-work-order-manual` after merge.
