@@ -1,0 +1,162 @@
+{
+    "schema_version": 1,
+    "generated_at": "2026-12-07T16:08:02Z",
+    "provider": "anthropic",
+    "model": "claude-haiku-5-5",
+    "set_version": 1,
+    "complete": false,
+    "selected_ids": [
+        "e09"
+    ],
+    "samples": [
+        {
+            "id": "e09",
+            "tags": [
+                "unknown_location"
+            ],
+            "status": "ok",
+            "error": null,
+            "fields": {
+                "location": {
+                    "expected": null,
+                    "actual": "207",
+                    "result": "wrong"
+                },
+                "level1": {
+                    "expected": "Avería",
+                    "actual": "Avería",
+                    "result": "correct"
+                },
+                "level2": {
+                    "expected": "Climatización",
+                    "actual": "Climatización",
+                    "result": "correct"
+                },
+                "level3": {
+                    "expected": "AC no enfría",
+                    "actual": "AC no enfría",
+                    "result": "correct"
+                },
+                "priority": {
+                    "expected": "HIGH",
+                    "actual": "HIGH",
+                    "result": "correct"
+                },
+                "assignee": {
+                    "expected": null,
+                    "actual": null,
+                    "result": "correct"
+                }
+            },
+            "correct_fields": 5,
+            "invalid_ids_proposed": 0,
+            "invalid_ids_returned": 0,
+            "wall_ms": 2190,
+            "trace_latency_ms": 2173,
+            "tool_calls": 2,
+            "tool_call_names": [
+                "list_locations",
+                "list_typologies"
+            ],
+            "input_tokens": 7922,
+            "output_tokens": 137,
+            "log_row_id": 21
+        }
+    ],
+    "summary": {
+        "samples_selected": 1,
+        "samples_ok": 1,
+        "samples_error": 0,
+        "samples_not_run": 0,
+        "fields": {
+            "location": {
+                "correct": 0,
+                "wrong": 1,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 0
+            },
+            "level1": {
+                "correct": 1,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            },
+            "level2": {
+                "correct": 1,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            },
+            "level3": {
+                "correct": 1,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            },
+            "priority": {
+                "correct": 1,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            },
+            "assignee": {
+                "correct": 1,
+                "wrong": 0,
+                "missing": 0,
+                "error": 0,
+                "accuracy": 1
+            }
+        },
+        "overall": {
+            "correct": 5,
+            "total": 6,
+            "accuracy": 0.8333
+        },
+        "counts": {
+            "wrong": 1,
+            "missing": 0,
+            "error": 0
+        },
+        "invalid_ids": {
+            "proposed": 0,
+            "proposed_unknown_samples": 0,
+            "returned": 0
+        },
+        "latency": {
+            "samples": 1,
+            "min_ms": 2190,
+            "median_ms": 2190,
+            "max_ms": 2190,
+            "over_limit": 0
+        },
+        "tools": {
+            "tool_calls": 2,
+            "input_tokens": 7922,
+            "output_tokens": 137
+        }
+    },
+    "targets": {
+        "evaluated": false,
+        "accuracy": {
+            "target": ">= 80%",
+            "value": 0.8333,
+            "status": "n/a"
+        },
+        "invalid_ids": {
+            "target": "0 proposed ids rejected, 0 returned",
+            "value": 0,
+            "status": "n/a"
+        },
+        "latency": {
+            "target": "<= 15000 ms (max)",
+            "value": 2190,
+            "status": "n/a"
+        },
+        "pass": null
+    }
+}
