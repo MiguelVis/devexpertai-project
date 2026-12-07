@@ -24,6 +24,7 @@ use App\Api\Request;
 use App\Auth\LoginHandler;
 use App\Auth\ProtectedEndpoint;
 use App\Catalog\LocationCatalog;
+use App\Catalog\PriorityCatalog;
 use App\Catalog\TypologyCatalog;
 use App\Catalog\UserCatalog;
 use App\Catalog\WorkOrderCatalog;
@@ -114,5 +115,10 @@ return [
     // in the same transaction (docs/specs/api-update-work-order.md). Shape 422s come before the handler connects.
     'update-work-order' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => UpdateWorkOrderHandler::fromConfig(Config::loadDefault())($request)
+    ),
+
+    // POST api/get-priorities: every priority {code, name}, most urgent first (docs/specs/api-get-priorities.md). Body ignored.
+    'get-priorities' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => ['priorities' => PriorityCatalog::fromConfig(Config::loadDefault())->priorities()]
     ),
 ];
