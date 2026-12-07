@@ -179,17 +179,17 @@ return [
         }
     },
 
-    '(e) <head> scripts in order: auth.js guard (no defer), shell.js defer, work-orders.js defer; other pages do not load it' => function (): void {
+    '(e) <head> scripts in order: auth.js guard (no defer), shell.js, work-order-form.js, work-orders.js (all defer); other pages do not load it' => function (): void {
         $xpath = new DOMXPath(wolist_dom(wolist_source(APP_ROOT . '/public/work-orders.html')));
         $scripts = $xpath->query('//head/script');
         $srcs = [];
         foreach ($scripts as $script) {
             $srcs[] = $script->getAttribute('src');
         }
-        assert_same(['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/work-orders.js'], $srcs, 'head scripts:');
+        assert_same(['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/work-order-form.js', 'assets/js/work-orders.js'], $srcs, 'head scripts:');
         assert_true($scripts->item(0)->hasAttribute('data-require-session'), 'auth.js lacks data-require-session.');
         assert_true(!$scripts->item(0)->hasAttribute('defer') && !$scripts->item(0)->hasAttribute('async'), 'auth.js must not be deferred.');
-        assert_true($scripts->item(1)->hasAttribute('defer') && $scripts->item(2)->hasAttribute('defer'), 'shell.js and work-orders.js must be deferred.');
+        assert_true($scripts->item(1)->hasAttribute('defer') && $scripts->item(2)->hasAttribute('defer') && $scripts->item(3)->hasAttribute('defer'), 'shell.js, work-order-form.js and work-orders.js must be deferred.');
         assert_same(0, $xpath->query('//body//script')->length, 'No scripts in <body>:');
         foreach (['index.html', 'login.html'] as $other) {
             assert_true(!str_contains(wolist_source(APP_ROOT . '/public/' . $other), 'work-orders.js'), "{$other} must not load work-orders.js.");
@@ -207,7 +207,9 @@ return [
         foreach (['Pendiente', 'Asignado', 'En resolución', 'Resuelto', 'Cancelado', 'Alta', 'Media', 'Baja'] as $name) {
             assert_true(!str_contains($js, $name), "work-orders.js hard-codes the name '{$name}'.");
         }
-        assert_same(1, substr_count($js, 'addEventListener'), 'Only Reintentar may have a listener in work-orders.js.');
+        // ui-create-work-order-manual: Reintentar plus one listener per "Nuevo parte" button ([data-action="new-manual"]).
+        assert_same(2, substr_count($js, 'addEventListener'), 'Only Reintentar and the new-manual wiring may have a listener in work-orders.js.');
+        assert_contains('[data-action="new-manual"]', $js);
     },
 
     '(g) app.css has the list rules: cards, table, tags in all eight tones, row button, unassigned, 993px switch, padding' => function (): void {
