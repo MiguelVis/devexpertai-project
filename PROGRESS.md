@@ -697,3 +697,14 @@
 - User decision while `ui-create-work-order-manual` was in progress: the priority options and names in the form come from an endpoint, not a fixed Baja/Media/Alta map. No priorities route exists, so a new feature `api-get-priorities` (POST `get-priorities`) is added at the end of `feature_list.json`; `ui-create-work-order-manual` now depends on it and tests that the form has no fixed list. The other two planner defaults of that feature stay (single grouped 'Ubicación' select; save-timeout note without idempotency).
 - The first Sonnet session for the form ended early (the orchestrator started the implementer in the background and exited); a retry was stopped on purpose. The worktree `feature/ui-create-work-order-manual` keeps uncommitted partial work and the planner's spec; it resumes after `api-get-priorities` is merged (commit that work first, then merge `poc-mvp`).
 - Next: `api-get-priorities`, then resume `ui-create-work-order-manual`.
+
+### api-logout (implementer, 2026-12-07)
+
+- Worktree `feature/api-logout`, database `hm_api_logout`, smoke port 8131. Spec: `docs/specs/api-logout.md`.
+- Implemented: protected `POST api/logout`. New `src/Auth/LogoutHandler.php` revokes the request's own bearer token with one prepared `DELETE FROM auth_tokens WHERE token_hash = ?` bound to `Token::hash()` and returns `{"logged_out":true}`; the body is ignored; the guard then answers 401 for that token (including a second logout) while every other token keeps working. Route registered last (14th) in `src/Api/routes.php`. Guard, login, schema, `src/Catalog/`, `src/Tools/`, `src/Mcp/`, `mcp/` and `public/` unchanged; no UI, no LLM.
+- Tests: new `tests/api/logout_test.php` (11 tests: scenarios 1-6, source scan, route table, one `php -S` flow with a real login); route-key pins updated in ten existing test files (titles "thirteen" to "fourteen").
+- Verification: `./init.sh` exit 0 -> 119 files, 0 errors; 411 tests, 0 failures; `== Gate passed ==`. `php tests/run.php logout` all pass. Smoke on 127.0.0.1:8131: logout 200 `{"logged_out":true}`, same token 401, second logout 401, sibling session and other user 200, GET 405, `{bad` 400, no token 401 (details in `feature_list.json`); schema re-applied afterwards.
+- Docs: `ARCHITECTURE.md` (layout, Auth tokens line, new Logout bullet, Logout tests line), `CONSTRAINTS.md` (only `LoginHandler` inserts and `LogoutHandler` deletes `auth_tokens`; logout never reads the token from the body).
+- Notes: edits to CRLF files were done byte-safely (CRLF kept); the dev server on 8131 was started as a background task and ends with its timeout. Scratch scripts live only in the session scratchpad. Nothing committed.
+- Status: `passing`, ready for independent validation. Next: `ui-logout` (after acceptance).
+- Validator 2026-12-07: **accept**. Status set to `accepted`.

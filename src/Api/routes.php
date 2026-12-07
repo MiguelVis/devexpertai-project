@@ -22,6 +22,7 @@ use App\Api\ApiError;
 use App\Api\BodyField;
 use App\Api\Request;
 use App\Auth\LoginHandler;
+use App\Auth\LogoutHandler;
 use App\Auth\ProtectedEndpoint;
 use App\Catalog\LocationCatalog;
 use App\Catalog\TypologyCatalog;
@@ -114,5 +115,10 @@ return [
     // in the same transaction (docs/specs/api-update-work-order.md). Shape 422s come before the handler connects.
     'update-work-order' => ProtectedEndpoint::fromDefaultConfig(
         static fn (Request $request): array => UpdateWorkOrderHandler::fromConfig(Config::loadDefault())($request)
+    ),
+    // POST api/logout: revokes (deletes) the token of this request; body ignored; the same token then gets 401
+    // (docs/specs/api-logout.md).
+    'logout' => ProtectedEndpoint::fromDefaultConfig(
+        static fn (Request $request): array => LogoutHandler::fromConfig(Config::loadDefault())($request)
     ),
 ];

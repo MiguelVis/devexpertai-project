@@ -751,11 +751,19 @@
     "depends_on": [
       "api-token-guard"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: token works before logout and returns 401 after"
     ],
-    "evidence": [],
+    "evidence": [
+      "Independent validator ACCEPT (2026-12-07): ./init.sh 411 tests, 0 failures; logout suite 12/0; no defects.",
+      "Implemented 2026-12-07 (worktree feature/api-logout, database hm_api_logout): src/Auth/LogoutHandler.php (one prepared DELETE FROM auth_tokens WHERE token_hash = ? bound to Token::hash() of the request bearer token; body ignored; returns {\"logged_out\":true}) and route logout registered last in src/Api/routes.php as a ProtectedEndpoint.",
+      "php tests/run.php logout -> 11 logout tests (plus 1 unrelated name match), 0 failures: scenarios 1-6 live (get-users 200 / logout 200 {\"logged_out\":true} / get-users 401, row count for the hash 1 -> 0; sibling session and other-user tokens still 200 with rows intact; second logout 401; unknown, stored-hash-as-token and expired tokens identical 401 with no row deleted; {bad and [1] -> 400 with the token still valid; GET 405 + Allow; foreign token/user_id/token_hash body keys ignored; near-miss names 404), source scan (one prepared DELETE, no echo/error_log/header/exit/SELECT *), route table (last, ProtectedEndpoint, lazy), one php -S flow with a real login (200 / 200 / 401 / 401 / 405) that leaves the baseline schema.",
+      "./init.sh -> exit 0: Syntax check 119 files, 0 errors; 411 tests, 0 failures; == Gate passed ==.",
+      "Route pins updated in ten existing tests (router_test, login_test, create_work_order_test, location_catalog_test, typology_catalog_test, user_catalog_test, work_order_detail_test, work_order_inference_test, work_order_list_test, work_order_summary_test; titles \"thirteen\" -> \"fourteen\"); grep of tests/ for update-work-order found no other pin.",
+      "Manual smoke on 127.0.0.1:8131 (3 logins: two of jgarcia, one of jmartin; statuses and bodies only): rows 3; get-users T1 200; logout T1 200 {\"logged_out\":true}; rows 2; get-users T1 401; logout T1 again 401 UNAUTHENTICATED; get-users T2 200 and T3 200; GET logout 405; {bad 400 INVALID_JSON; no token 401; rows still 2; schema re-applied afterwards.",
+      "Docs: ARCHITECTURE.md (layout, Database Auth tokens line, new Logout bullet, Logout tests line), CONSTRAINTS.md (auth_tokens writers rule). No change to src/Catalog, src/Tools, src/Mcp, mcp/, public/, schema, guard or login."
+    ],
     "notes": "Low priority."
   },
   {
