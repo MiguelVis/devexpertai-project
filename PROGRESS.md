@@ -733,3 +733,4 @@
 - PENDING (not done, no browser): 360px L1 change resets L2/L3; choosing an L3 sets the priority from the endpoint values; saving shows the new order with the right status; validation errors; blocking `get-priorities` in DevTools shows the error state with Reintentar; 1200px two columns. Exact steps are in the `feature_list.json` evidence.
 - Note: `PROGRESS.md`, `ARCHITECTURE.md` and `DESIGN.md` are CRLF in the working tree; the appended lines here are LF.
 - Status: `passing`, ready for independent validation. Nothing committed.
+- Browser check under `php -S` (user, 2026-12-07): reported as passed (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP at `http://localhost/devexpertai/` after merge.
