@@ -279,7 +279,7 @@ return [
             // work-orders.html (ui-work-order-list) loads work-orders.js the same way, after the work order
             // form component work-order-form.js (ui-create-work-order-manual). ui-ai-prefill adds ai-prefill.js last on both
             // pages (and the form component after dashboard.js on index.html).
-            $pageScripts = ['index.html' => ['assets/js/dashboard.js', 'assets/js/work-order-form.js', 'assets/js/ai-prefill.js'], 'work-orders.html' => ['assets/js/work-order-form.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js']];
+            $pageScripts = ['index.html' => ['assets/js/dashboard.js', 'assets/js/work-order-form.js', 'assets/js/ai-prefill.js'], 'work-orders.html' => ['assets/js/work-order-form.js', 'assets/js/status-history.js', 'assets/js/work-order-detail.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js']];
             $expectedSrcs = ['assets/js/auth.js', 'assets/js/shell.js'];
             if (isset($pageScripts[$name])) {
                 $expectedSrcs = array_merge($expectedSrcs, $pageScripts[$name]);

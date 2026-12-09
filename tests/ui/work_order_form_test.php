@@ -63,9 +63,11 @@ return [
         $auth = $position('<script src="assets/js/auth.js" data-require-session></script>');
         $shell = $position('<script src="assets/js/shell.js" defer></script>');
         $form = $position('<script src="assets/js/work-order-form.js" defer></script>');
+        $history = $position('<script src="assets/js/status-history.js" defer></script>');
+        $detail = $position('<script src="assets/js/work-order-detail.js" defer></script>');
         $list = $position('<script src="assets/js/work-orders.js" defer></script>');
-        assert_true($auth !== false && $shell !== false && $form !== false && $list !== false, 'A head script tag is missing.');
-        assert_true($auth < $shell && $shell < $form && $form < $list, 'Head scripts must be auth, shell, work-order-form, work-orders.');
+        assert_true($auth !== false && $shell !== false && $form !== false && $history !== false && $detail !== false && $list !== false, 'A head script tag is missing.');
+        assert_true($auth < $shell && $shell < $form && $form < $history && $history < $detail && $detail < $list, 'Head scripts must be auth, shell, work-order-form, status-history, work-order-detail, work-orders.');
         assert_same(1, substr_count($html, 'work-order-form.js'), 'work-order-form.js is loaded once:');
         // ui-ai-prefill: index.html loads the form once too (the AI dialog opens it from the dashboard).
         assert_same(1, substr_count(wof_source(APP_ROOT . '/public/index.html'), 'work-order-form.js'), 'index.html loads work-order-form.js once:');
@@ -75,7 +77,7 @@ return [
         }
     },
 
-    '(e) work-orders.js opens the form only from [data-action="new-manual"]; the FAB and "Ver" stay unwired' => function (): void {
+    '(e) work-orders.js opens the form only from [data-action="new-manual"]; the FAB stays unwired ("Ver" goes through the delegated row-action listener)' => function (): void {
         $js = wof_source(APP_ROOT . '/public/assets/js/work-orders.js');
         foreach (['[data-action="new-manual"]', "mode: 'create'", 'trigger: trigger', 'onSaved: reloadAfterSave', 'reloadPending', 'HM.workOrderForm'] as $needle) {
             assert_contains($needle, $js);
@@ -83,7 +85,7 @@ return [
         foreach (['hm-fab-ai', 'new-ai', 'initial:', "mode: 'edit'"] as $forbidden) {
             assert_true(!str_contains($js, $forbidden), "work-orders.js contains '{$forbidden}'.");
         }
-        assert_same(2, substr_count($js, 'addEventListener'), 'work-orders.js listeners (Reintentar and new-manual):');
+        assert_same(3, substr_count($js, 'addEventListener'), 'work-orders.js listeners (Reintentar, new-manual and the delegated row actions):');
     },
 
     '(f) app.css has the form classes, the required mark, the toast and a 993px block with two columns' => function (): void {
