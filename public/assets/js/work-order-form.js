@@ -1,9 +1,9 @@
-/* Work order form (feature ui-create-work-order-manual). Needs auth.js loaded first.
-   A reusable w3-modal dialog, built entirely with createElement / textContent on first use. Only the
-   create mode exists; ui-ai-prefill and ui-edit-work-order reuse the same interface:
+/* Work order form (features ui-create-work-order-manual and ui-edit-work-order). Needs auth.js loaded first.
+   A reusable w3-modal dialog, built entirely with createElement / textContent on first use. Two modes
+   share one interface (ui-ai-prefill reuses the create mode):
 
      HM.workOrderForm.open({
-       mode: 'create',          // required; any other value returns null without opening
+       mode: 'create',          // required: 'create' or 'edit'; any other value returns null without opening
        trigger: HTMLElement,    // optional; focus returns here when the dialog closes
        initial: { description, level1_typology_id, level2_typology_id, level3_typology_id,
                   location_id, priority, assignee_user_id },   // optional, every key optional;
@@ -11,7 +11,20 @@
        onSaved: function (workOrder) {},  // called once after a successful save with the API's work_order
        markDirty: true          // optional; the form counts as changed even when untouched, so Cancelar /
                                 // close / Escape ask to discard (ui-ai-prefill opens it this way)
+       workOrderId: integer >= 1,  // edit mode only (required there, else null and no request)
+       onStale: function () {}     // edit mode only: the order changed or vanished on the server; the list reloads
      }) -> { close() } | null
+
+   Edit mode (mode: 'edit', workOrderId): titled "Editar parte"; loads the same option lists plus
+   get-work-order { id }, fills location, typology L1/L2/L3, priority, status and technician from it
+   and shows creator, created date and description read-only (never sent). The status select offers only
+   the statuses the API's lifecycle block allows (statusRules, assignee rules required / forbidden / any
+   from the server): this file names no status code or status name. "Guardar" sends
+   update-work-order { id, ...changed keys } (buildPatch: location_id, level3_typology_id, priority,
+   assignee_user_id, status; never description, creator, date or L1 / L2); no change sends nothing and
+   closes. The edit dialog holds the shared dialog slot (HM.statusHistory.claimDialog) so only one
+   dialog is open. Errors are chosen by error.code: closed or vanished orders and refused transitions
+   call onStale and show a fixed message ("Recargar" re-runs the load where useful).
 
    Options come from get-location-types, get-locations, get-level-1-typologies, get-users and
    get-priorities on every open(); L2 and L3 load per parent. Priority codes and names come only from
@@ -29,9 +42,18 @@
   const TOAST_MS = 4000;
   // Form order; drives validation, focus and the discard check.
   const ORDER = ['level1', 'level2', 'level3', 'location', 'priority', 'assignee', 'description'];
+  // Edit mode: same purpose; there is no description control (it is read-only) and a status select.
+  const EDIT_ORDER = ['level1', 'level2', 'level3', 'location', 'priority', 'status', 'assignee'];
+  const DASH = '—';
 
   const copy = {
     title: 'Nuevo parte',
+    titleEdit: 'Editar parte',
+    statusHint: 'Algunos estados dependen de que haya un técnico asignado o no.',
+    closed: 'El parte está cerrado y ya no se puede modificar.',
+    notFound: 'No se encontró el parte de trabajo.',
+    transition: 'El estado del parte ha cambiado y ese cambio ya no está permitido. Recarga los datos.',
+    reload: 'Recargar',
     loading: 'Cargando…',
     loadFailed: 'No se pudieron cargar los datos.',
     retry: 'Reintentar',
@@ -56,7 +78,10 @@
       location: 'Ubicación',
       priority: 'Prioridad',
       assignee: 'Técnico',
-      description: 'Descripción'
+      description: 'Descripción',
+      status: 'Estado',
+      createdBy: 'Creado por',
+      createdAt: 'Creado'
     },
     placeholders: {
       level1: 'Selecciona una tipología',
@@ -70,10 +95,14 @@
       level3: 'Selecciona una tipología válida.',
       assignee: 'Selecciona un técnico válido.',
       priority: 'Selecciona una prioridad válida.',
-      description: 'La descripción es obligatoria.'
+      description: 'La descripción es obligatoria.',
+      status: 'Selecciona un estado válido.'
     },
     toast: function (id) {
       return 'Parte #' + id + ' creado';
+    },
+    toastEdit: function (id) {
+      return 'Parte #' + id + ' actualizado';
     }
   };
 
@@ -84,6 +113,14 @@
     assignee_user_id: 'assignee',
     priority: 'priority',
     description: 'description'
+  };
+  // The same for update-work-order: no description key, plus the status.
+  const EDIT_SERVER_FIELDS = {
+    location_id: 'location',
+    level3_typology_id: 'level3',
+    assignee_user_id: 'assignee',
+    priority: 'priority',
+    status: 'status'
   };
 
   // ---------- pure helpers ----------
@@ -156,28 +193,118 @@
   }
 
   // values: strings as read from the controls. Returns { fields: { name: message }, focus: first name | null }.
-  function validate(values) {
+  // mode 'edit': the status is required too and there is no description rule.
+  function validate(values, mode) {
+    const edit = mode === 'edit';
     const fields = {};
-    const required = ['level1', 'level2', 'level3', 'location', 'priority'];
+    const required = edit ? ['level1', 'level2', 'level3', 'location', 'priority', 'status'] : ['level1', 'level2', 'level3', 'location', 'priority'];
     for (let i = 0; i < required.length; i++) {
       if (typeof values[required[i]] !== 'string' || values[required[i]] === '') {
         fields[required[i]] = copy.required;
       }
     }
-    const description = typeof values.description === 'string' ? values.description : '';
-    if (description.trim() === '') {
-      fields.description = copy.required;
-    } else if (utf8Length(description) > MAX_BYTES) {
-      fields.description = copy.tooLong;
+    if (!edit) {
+      const description = typeof values.description === 'string' ? values.description : '';
+      if (description.trim() === '') {
+        fields.description = copy.required;
+      } else if (utf8Length(description) > MAX_BYTES) {
+        fields.description = copy.tooLong;
+      }
     }
+    const order = edit ? EDIT_ORDER : ORDER;
     let focus = null;
-    for (let i = 0; i < ORDER.length; i++) {
-      if (has(fields, ORDER[i])) {
-        focus = ORDER[i];
+    for (let i = 0; i < order.length; i++) {
+      if (has(fields, order[i])) {
+        focus = order[i];
         break;
       }
     }
     return { fields: fields, focus: focus };
+  }
+
+  // The update-work-order request body: { id } plus only the keys whose control differs from the values
+  // loaded. snapshot and values are { level3, location, priority, assignee, status } strings as read
+  // from the controls (snapshot also carries id). assignee_user_id is an integer, or null for "Sin asignar".
+  // Never description, creator, created date, user or L1 / L2.
+  function buildPatch(snapshot, values) {
+    const patch = { id: snapshot.id };
+    if (values.location !== snapshot.location) {
+      patch.location_id = parseId(values.location);
+    }
+    if (values.level3 !== snapshot.level3) {
+      patch.level3_typology_id = parseId(values.level3);
+    }
+    if (values.priority !== snapshot.priority) {
+      patch.priority = values.priority;
+    }
+    if (values.assignee !== snapshot.assignee) {
+      patch.assignee_user_id = parseId(values.assignee);
+    }
+    const chosen = values.status;
+    if (chosen !== snapshot.status) {
+      patch.status = chosen;
+    }
+    return patch;
+  }
+
+  // The status options the form offers, from the API's lifecycle block (statuses: current first, then the
+  // allowed ones, each with its assignee rule 'required' | 'forbidden' | 'any'; implicit: { assign, unassign }).
+  // assigneeValue is the technician select's value ('' = "Sin asignar"). Options whose rule does not fit the
+  // assignee are omitted. selected: the selected code when still offered, else the current status, else the
+  // server-derived one for the direction (technician set: implicit.assign; cleared: implicit.unassign), else
+  // the first option (null when none). unassignDisabled: the selected status needs a technician and is not
+  // the current one, or the current one cannot be unassigned without choosing a status.
+  // hint: fixed copy while an option is omitted, else null.
+  function statusRules(lifecycle, assigneeValue, selectedCode, currentCode) {
+    const none = { options: [], selected: null, unassignDisabled: false, hint: null };
+    if (!isObject(lifecycle) || !Array.isArray(lifecycle.statuses)) {
+      return none;
+    }
+    const assigned = parseId(assigneeValue) !== null;
+    const known = [];
+    const options = [];
+    for (let i = 0; i < lifecycle.statuses.length; i++) {
+      const s = lifecycle.statuses[i];
+      if (!isObject(s) || typeof s.code !== 'string' || typeof s.name !== 'string') {
+        continue;
+      }
+      known.push(s);
+      const fits = s.assignee === 'any' || (s.assignee === 'required' && assigned) || (s.assignee === 'forbidden' && !assigned);
+      if (fits) {
+        options.push({ code: s.code, name: s.name });
+      }
+    }
+    const offered = function (code) {
+      return options.some(function (o) {
+        return o.code === code;
+      });
+    };
+    const implicit = isObject(lifecycle.implicit) ? lifecycle.implicit : {};
+    let selected;
+    if (offered(selectedCode)) {
+      selected = selectedCode;
+    } else if (offered(currentCode)) {
+      selected = currentCode;
+    } else {
+      const derived = assigned ? implicit.assign : implicit.unassign;
+      if (typeof derived === 'string' && offered(derived)) {
+        selected = derived;
+      } else {
+        selected = options.length > 0 ? options[0].code : null;
+      }
+    }
+    let unassignDisabled = false;
+    for (let i = 0; i < known.length; i++) {
+      if (known[i].code === selected && known[i].assignee === 'required') {
+        unassignDisabled = selected !== currentCode || typeof implicit.unassign !== 'string';
+      }
+    }
+    return {
+      options: options,
+      selected: selected,
+      unassignDisabled: unassignDisabled,
+      hint: options.length < known.length ? copy.statusHint : null
+    };
   }
 
   // The create-work-order request body; ids are integers parsed from the select values.
@@ -197,7 +324,9 @@
 
   // kind: 'saved' (id), 'redirect' (HM.api.post is leaving for the login page) or 'error' (panel, fields,
   // focus). Branches on error.code only: never on the HTTP status and never on the server text.
-  function outcome(result) {
+  // mode 'edit' (update-work-order) also yields stale / reload / hideSave flags for the conflict codes.
+  function outcome(result, mode) {
+    const edit = mode === 'edit';
     const none = { kind: 'error', panel: copy.generic, fields: {}, focus: null };
     if (result && result.ok === true) {
       const order = isObject(result.data) ? result.data.work_order : null;
@@ -216,19 +345,30 @@
     if (code === 'VALIDATION_ERROR') {
       const fields = {};
       const given = isObject(result.error.fields) ? result.error.fields : {};
-      for (const key in SERVER_FIELDS) {
-        if (has(SERVER_FIELDS, key) && has(given, key)) {
-          fields[SERVER_FIELDS[key]] = copy.server[SERVER_FIELDS[key]];
+      const map = edit ? EDIT_SERVER_FIELDS : SERVER_FIELDS;
+      for (const key in map) {
+        if (has(map, key) && has(given, key)) {
+          fields[map[key]] = copy.server[map[key]];
         }
       }
+      const order = edit ? EDIT_ORDER : ORDER;
       let focus = null;
-      for (let i = 0; i < ORDER.length; i++) {
-        if (has(fields, ORDER[i])) {
-          focus = ORDER[i];
+      for (let i = 0; i < order.length; i++) {
+        if (has(fields, order[i])) {
+          focus = order[i];
           break;
         }
       }
       return { kind: 'error', panel: copy.reviewFields, fields: fields, focus: focus };
+    }
+    if (edit && code === 'WORK_ORDER_CLOSED') {
+      return { kind: 'error', panel: copy.closed, fields: {}, focus: null, stale: true };
+    }
+    if (edit && code === 'INVALID_STATUS_TRANSITION') {
+      return { kind: 'error', panel: copy.transition, fields: {}, focus: null, stale: true, reload: true };
+    }
+    if (edit && code === 'WORK_ORDER_NOT_FOUND') {
+      return { kind: 'error', panel: copy.notFound, fields: {}, focus: null, stale: true, hideSave: true };
     }
     return none;
   }
@@ -240,6 +380,8 @@
     groupLocations: groupLocations,
     validate: validate,
     buildBody: buildBody,
+    buildPatch: buildPatch,
+    statusRules: statusRules,
     outcome: outcome,
     copy: copy
   };
@@ -384,16 +526,34 @@
   }
 
   function open(options) {
-    if (!options || options.mode !== 'create') {
+    if (!options || (options.mode !== 'create' && options.mode !== 'edit')) {
       return null;
     }
-    if (current) {
+    const edit = options.mode === 'edit';
+    let workOrderId = null;
+    let release = null; // edit mode: releases the shared dialog slot
+    if (edit) {
+      if (!Number.isSafeInteger(options.workOrderId) || options.workOrderId < 1 || current) {
+        return null;
+      }
+      workOrderId = options.workOrderId;
+      // Detail, history and edit dialogs share one slot (status-history.js loads after this file: resolved now).
+      const slot = HM.statusHistory;
+      if (slot && typeof slot.claimDialog === 'function') {
+        release = slot.claimDialog();
+        if (release === null) {
+          return null;
+        }
+      }
+    } else if (current) {
       return current.handle;
     }
-    const initial = isObject(options.initial) ? options.initial : {};
+    let initial = edit || !isObject(options.initial) ? {} : options.initial;
     const trigger = options.trigger || null;
     const onSaved = typeof options.onSaved === 'function' ? options.onSaved : null;
+    const onStale = typeof options.onStale === 'function' ? options.onStale : null;
     const markDirty = options.markDirty === true;
+    const order = edit ? EDIT_ORDER : ORDER;
 
     const st = {
       busy: false,
@@ -407,7 +567,10 @@
       valid: {},           // field name -> Set of option values that exist
       snapshot: null,
       confirm: null,
-      fields: {}
+      fields: {},
+      lifecycle: null,     // edit mode: the order's lifecycle block from get-work-order
+      currentStatus: null, // edit mode: the order's status code when loaded
+      unassignOption: null
     };
 
     toastRegion();
@@ -422,7 +585,7 @@
 
     const header = el('div', 'hm-wof-header');
     header.appendChild(icon('assignment'));
-    const title = el('h2', 'hm-wof-title', copy.title);
+    const title = el('h2', 'hm-wof-title', edit ? copy.titleEdit : copy.title);
     title.setAttribute('id', 'hm-wof-title');
     header.appendChild(title);
     const closeButton = el('button', 'hm-wof-close');
@@ -443,7 +606,8 @@
     loadError.setAttribute('role', 'alert');
     loadError.hidden = true;
     loadError.appendChild(icon('error'));
-    loadError.appendChild(el('span', null, copy.loadFailed));
+    const loadErrorText = el('span', null, copy.loadFailed);
+    loadError.appendChild(loadErrorText);
     const retryButton = el('button', 'w3-button w3-white w3-border w3-round hm-retry');
     retryButton.setAttribute('type', 'button');
     retryButton.textContent = copy.retry;
@@ -457,6 +621,15 @@
     panel.appendChild(icon('error'));
     const panelText = el('span', null, '');
     panel.appendChild(panelText);
+    // Edit mode only: offered with the "the order changed" message; re-runs the load.
+    let reloadButton = null;
+    if (edit) {
+      reloadButton = el('button', 'w3-button w3-white w3-border w3-round hm-retry');
+      reloadButton.setAttribute('type', 'button');
+      reloadButton.textContent = copy.reload;
+      reloadButton.hidden = true;
+      panel.appendChild(reloadButton);
+    }
     formBox.appendChild(panel);
     const grid = el('div', 'hm-wof-grid');
     formBox.appendChild(grid);
@@ -524,12 +697,38 @@
     const level3 = makeSelect('level3', true);
     const location = makeSelect('location', true);
     const priority = makeSelect('priority', true);
+    // Edit mode: the status select sits between Prioridad and Técnico; its options are rebuilt from the lifecycle.
+    let statusSelect = null;
+    let statusHint = null;
+    if (edit) {
+      statusSelect = makeSelect('status', true);
+      statusHint = el('span', 'hm-wof-hint', copy.statusHint);
+      statusHint.hidden = true;
+      statusSelect.parentNode.appendChild(statusHint);
+    }
     const assignee = el('select', 'w3-select w3-border hm-input');
     st.valid.assignee = new Set();
     addField('assignee', assignee, false, false);
-    const description = el('textarea', 'w3-input w3-border hm-input hm-wof-description');
-    description.setAttribute('rows', '5');
-    addField('description', description, true, true);
+    let description = null;
+    const readonly = {};
+    if (edit) {
+      // Shown, never sent: no form control, so nothing about them can reach a request.
+      const addReadonly = function (key, label, wide) {
+        const box = el('div', wide ? 'hm-wof-readonly hm-field-wide' : 'hm-wof-readonly');
+        box.appendChild(el('span', 'hm-label', label));
+        const value = el('span', wide ? 'hm-wof-readonly-value hm-wof-readonly-text' : 'hm-wof-readonly-value', DASH);
+        box.appendChild(value);
+        grid.appendChild(box);
+        readonly[key] = value;
+      };
+      addReadonly('createdBy', copy.labels.createdBy, false);
+      addReadonly('createdAt', copy.labels.createdAt, false);
+      addReadonly('description', copy.labels.description, true);
+    } else {
+      description = el('textarea', 'w3-input w3-border hm-input hm-wof-description');
+      description.setAttribute('rows', '5');
+      addField('description', description, true, true);
+    }
 
     level2.disabled = true;
     level3.disabled = true;
@@ -554,27 +753,35 @@
     }
 
     function clearAllErrors() {
-      for (let i = 0; i < ORDER.length; i++) {
-        clearFieldError(ORDER[i]);
+      for (let i = 0; i < order.length; i++) {
+        clearFieldError(order[i]);
       }
       panel.hidden = true;
     }
 
-    function showPanel(text) {
+    function showPanel(text, withReload) {
       panelText.textContent = text;
+      if (reloadButton) {
+        reloadButton.hidden = withReload !== true;
+      }
       panel.hidden = false;
     }
 
     function readValues() {
-      return {
+      const values = {
         level1: level1.value,
         level2: level2.value,
         level3: level3.value,
         location: location.value,
         priority: priority.value,
-        assignee: assignee.value,
-        description: description.value
+        assignee: assignee.value
       };
+      if (edit) {
+        values.status = statusSelect.value;
+      } else {
+        values.description = description.value;
+      }
+      return values;
     }
 
     function isDirty() {
@@ -585,8 +792,8 @@
         return false;
       }
       const now = readValues();
-      for (let i = 0; i < ORDER.length; i++) {
-        if (now[ORDER[i]] !== st.snapshot[ORDER[i]]) {
+      for (let i = 0; i < order.length; i++) {
+        if (now[order[i]] !== st.snapshot[order[i]]) {
           return true;
         }
       }
@@ -706,6 +913,33 @@
     });
     level3.addEventListener('change', level3Changed);
 
+    // ----- edit mode: status select and technician rules (pure statusRules decides) -----
+    function refreshStatus(selectedCode) {
+      const rules = statusRules(st.lifecycle, assignee.value, selectedCode, st.currentStatus);
+      clear(statusSelect);
+      st.valid.status = new Set();
+      for (let i = 0; i < rules.options.length; i++) {
+        addOption(statusSelect, rules.options[i].code, rules.options[i].name);
+        st.valid.status.add(rules.options[i].code);
+      }
+      if (rules.selected !== null) {
+        statusSelect.value = rules.selected;
+      }
+      if (st.unassignOption) {
+        st.unassignOption.disabled = rules.unassignDisabled;
+      }
+      statusHint.hidden = rules.hint === null;
+    }
+
+    if (edit) {
+      assignee.addEventListener('change', function () {
+        refreshStatus(statusSelect.value);
+      });
+      statusSelect.addEventListener('change', function () {
+        refreshStatus(statusSelect.value);
+      });
+    }
+
     // ----- closing -----
     function removeConfirm() {
       if (st.confirm) {
@@ -716,7 +950,8 @@
       }
     }
 
-    function close() {
+    // refocus false: edit mode after a save, where the list rebuilds the trigger and focuses the new one.
+    function close(refocus) {
       if (st.closed) {
         return;
       }
@@ -726,7 +961,12 @@
         doc.body.removeChild(modal);
       }
       current = null;
-      focusNode(trigger);
+      if (release) {
+        release();
+      }
+      if (refocus !== false) {
+        focusNode(trigger);
+      }
     }
 
     function askDiscard() {
@@ -802,9 +1042,9 @@
     }
 
     function showFieldErrors(fields) {
-      for (let i = 0; i < ORDER.length; i++) {
-        if (has(fields, ORDER[i])) {
-          setFieldError(ORDER[i], fields[ORDER[i]], true);
+      for (let i = 0; i < order.length; i++) {
+        if (has(fields, order[i])) {
+          setFieldError(order[i], fields[order[i]], true);
         }
       }
     }
@@ -815,33 +1055,63 @@
       }
       clearAllErrors();
       const values = readValues();
-      const check = validate(values);
+      const check = validate(values, options.mode);
       if (check.focus !== null) {
         showFieldErrors(check.fields);
         focusNode(st.fields[check.focus].control);
         return;
       }
+      let endpoint = 'create-work-order';
+      let request;
+      if (edit) {
+        endpoint = 'update-work-order';
+        request = buildPatch(Object.assign({ id: workOrderId }, st.snapshot), values);
+        if (Object.keys(request).length === 1) {
+          close(); // nothing changed: nothing is sent, nothing is announced
+          return;
+        }
+      } else {
+        request = buildBody(values);
+      }
       setBusy(true);
-      call('create-work-order', buildBody(values)).then(function (result) {
-        const out = outcome(result);
+      call(endpoint, request).then(function (result) {
+        const out = outcome(result, options.mode);
         if (out.kind === 'redirect') {
           return; // the page is leaving for the login page: keep the form as it is
         }
         if (out.kind === 'saved') {
           const saved = result.data.work_order;
           st.busy = false;
-          close();
-          showToast(copy.toast(out.id));
-          focusNode(trigger);
+          if (edit) {
+            close(false);
+            showToast(copy.toastEdit(out.id));
+          } else {
+            close();
+            showToast(copy.toast(out.id));
+            focusNode(trigger);
+          }
           if (onSaved) {
             onSaved(saved);
           }
           return;
         }
         setBusy(false);
-        showPanel(out.panel);
+        showPanel(out.panel, out.reload === true);
         showFieldErrors(out.fields);
-        focusNode(out.focus !== null ? st.fields[out.focus].control : saveButton);
+        if (out.hideSave === true) {
+          saveButton.hidden = true;
+          cancelButton.label.textContent = copy.close;
+        }
+        if (out.stale === true && onStale) {
+          onStale();
+        }
+        if (out.focus !== null) {
+          focusNode(st.fields[out.focus].control);
+        } else if (out.reload === true) {
+          focusNode(reloadButton);
+        } else {
+          focusNode(out.hideSave === true ? cancelButton : saveButton);
+        }
       });
     }
 
@@ -853,6 +1123,86 @@
       loadError.hidden = true;
       formBox.hidden = true;
       saveButton.hidden = true;
+    }
+
+    // The load-error panel: text, whether "Reintentar" is offered. Without it the only action is Cerrar.
+    function showLoadFailure(text, retryable) {
+      loadingBox.hidden = true;
+      formBox.hidden = true;
+      saveButton.hidden = true;
+      loadErrorText.textContent = text;
+      retryButton.hidden = !retryable;
+      cancelButton.label.textContent = retryable ? copy.cancel : copy.close;
+      loadError.hidden = false;
+      focusNode(retryable ? retryButton : cancelButton);
+    }
+
+    // The order of a successful get-work-order result as { order, lifecycle } (lifecycle null when the order is
+    // closed), or null when the payload is not the documented shape.
+    function editOrderOf(result) {
+      if (!result || result.ok !== true || !isObject(result.data) || !isObject(result.data.work_order)) {
+        return null;
+      }
+      const order = result.data.work_order;
+      if (!isObject(order.status) || typeof order.status.code !== 'string') {
+        return null;
+      }
+      if (order.status.is_closed !== false || !isObject(order.lifecycle)) {
+        return { order: order, lifecycle: null };
+      }
+      const lifecycle = order.lifecycle;
+      if (!Array.isArray(lifecycle.statuses) || !isObject(lifecycle.implicit)) {
+        return null;
+      }
+      for (let i = 0; i < lifecycle.statuses.length; i++) {
+        const s = lifecycle.statuses[i];
+        if (!isObject(s) || typeof s.code !== 'string' || typeof s.name !== 'string' || typeof s.assignee !== 'string') {
+          return null;
+        }
+      }
+      const idOf = function (value) {
+        return isObject(value) && Number.isSafeInteger(value.id) && value.id >= 1 ? value.id : null;
+      };
+      const l1 = idOf(order.level1_typology);
+      const l2 = idOf(order.level2_typology);
+      const l3 = idOf(order.level3_typology);
+      const loc = idOf(order.location);
+      const assigneeId = order.assignee === null ? null : idOf(order.assignee);
+      if (l1 === null || l2 === null || l3 === null || loc === null || (order.assignee !== null && assigneeId === null)
+        || !isObject(order.priority) || typeof order.priority.code !== 'string') {
+        return null;
+      }
+      return {
+        order: order,
+        lifecycle: lifecycle,
+        initial: {
+          level1_typology_id: l1,
+          level2_typology_id: l2,
+          level3_typology_id: l3,
+          location_id: loc,
+          priority: order.priority.code,
+          assignee_user_id: assigneeId
+        }
+      };
+    }
+
+    function showReadonly(order) {
+      const creator = isObject(order.creator) && typeof order.creator.first_name === 'string' && typeof order.creator.last_names === 'string' ? order.creator : null;
+      const list = HM.workOrders;
+      readonly.createdBy.textContent = creator && list && typeof list.fullName === 'function' ? list.fullName(creator.first_name, creator.last_names) : DASH;
+      readonly.createdAt.textContent = list && typeof list.formatDate === 'function' && typeof order.created_at === 'string' ? list.formatDate(order.created_at) : DASH;
+      readonly.description.textContent = typeof order.description === 'string' ? order.description : DASH;
+    }
+
+    // Edit mode: every control must show the order's own value; a missing option would otherwise leave a
+    // blank select that is later read as a change (a missing technician would become an unassign).
+    function editFilled(initialValues) {
+      if (level1.value !== String(initialValues.level1_typology_id) || level2.value !== String(initialValues.level2_typology_id)
+        || level3.value !== String(initialValues.level3_typology_id) || location.value !== String(initialValues.location_id)
+        || priority.value !== initialValues.priority) {
+        return false;
+      }
+      return initialValues.assignee_user_id === null || assignee.value === String(initialValues.assignee_user_id);
     }
 
     function applyInitial() {
@@ -908,7 +1258,7 @@
       fillFlat('level1', level1, level1List, function (item) { return item.name; });
       clear(assignee);
       st.valid.assignee = new Set();
-      addOption(assignee, '', copy.unassigned);
+      st.unassignOption = addOption(assignee, '', copy.unassigned);
       for (let i = 0; i < users.length; i++) {
         addOption(assignee, String(users[i].id), (users[i].first_name + ' ' + users[i].last_names).trim());
         st.valid.assignee.add(String(users[i].id));
@@ -925,14 +1275,24 @@
       }
       st.loading = true;
       const token = ++st.loadToken;
+      if (edit) {
+        st.loaded = false;
+        st.snapshot = null;
+        clearAllErrors();
+        cancelButton.label.textContent = copy.cancel;
+      }
       showLoading();
-      Promise.all([
+      const requests = [
         call('get-location-types', {}),
         call('get-locations', {}),
         call('get-level-1-typologies', {}),
         call('get-users', {}),
         call('get-priorities', {})
-      ]).then(function (results) {
+      ];
+      if (edit) {
+        requests.push(call('get-work-order', { id: workOrderId }));
+      }
+      Promise.all(requests).then(function (results) {
         st.loading = false;
         if (st.closed || token !== st.loadToken) {
           return undefined;
@@ -942,21 +1302,48 @@
             return undefined; // the page is leaving for the login page
           }
         }
+        let loaded = null;
+        if (edit) {
+          const failure = results[5] && results[5].ok !== true && results[5].error && typeof results[5].error.code === 'string' ? results[5].error.code : '';
+          if (failure === 'WORK_ORDER_NOT_FOUND') {
+            showLoadFailure(copy.notFound, false);
+            return undefined;
+          }
+          loaded = editOrderOf(results[5]);
+          if (loaded !== null && loaded.lifecycle === null) {
+            showLoadFailure(copy.closed, false);
+            if (onStale) {
+              onStale();
+            }
+            return undefined;
+          }
+        }
         const types = listOf(results[0], 'location_types', hasName);
         const locations = listOf(results[1], 'locations', hasLocation);
         const l1 = listOf(results[2], 'level1_typologies', hasName);
         const users = listOf(results[3], 'users', hasPerson);
         const priorities = priorityListOf(results[4]);
-        if (types === null || locations === null || l1 === null || users === null || priorities === null) {
-          loadingBox.hidden = true;
-          loadError.hidden = false;
-          focusNode(retryButton);
+        if (types === null || locations === null || l1 === null || users === null || priorities === null || (edit && loaded === null)) {
+          showLoadFailure(copy.loadFailed, true);
           return undefined;
         }
         fillOptions(types, locations, l1, users, priorities);
+        if (edit) {
+          initial = loaded.initial;
+          st.lifecycle = loaded.lifecycle;
+          st.currentStatus = loaded.order.status.code;
+        }
         return applyInitial().then(function () {
           if (st.closed) {
             return;
+          }
+          if (edit) {
+            if (!editFilled(loaded.initial)) {
+              showLoadFailure(copy.loadFailed, true);
+              return;
+            }
+            showReadonly(loaded.order);
+            refreshStatus(st.currentStatus);
           }
           st.loaded = true;
           st.snapshot = readValues();
@@ -970,9 +1357,7 @@
         // An unexpected failure while building the form is a load failure, never a frozen spinner.
         st.loading = false;
         if (!st.closed && !st.loaded) {
-          loadingBox.hidden = true;
-          loadError.hidden = false;
-          focusNode(retryButton);
+          showLoadFailure(copy.loadFailed, true);
         }
       });
     }
@@ -982,6 +1367,13 @@
         loadOptions();
       }
     });
+    if (edit) {
+      reloadButton.addEventListener('click', function () {
+        if (!st.loading && !st.busy) {
+          loadOptions();
+        }
+      });
+    }
 
     st.handle = { close: close };
     current = st;

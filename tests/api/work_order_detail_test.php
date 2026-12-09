@@ -33,7 +33,7 @@ $notFound = ['error' => ['code' => 'WORK_ORDER_NOT_FOUND', 'message' => 'Parte d
 $idMessage = 'Indica un parte de trabajo válido.';
 $validation = ['error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Revisa los campos marcados.', 'fields' => ['id' => $idMessage]]];
 
-$detailKeys = ['id', 'created_at', 'status', 'priority', 'location', 'level1_typology', 'level2_typology', 'level3_typology', 'creator', 'assignee', 'description', 'status_history'];
+$detailKeys = ['id', 'created_at', 'status', 'priority', 'location', 'level1_typology', 'level2_typology', 'level3_typology', 'creator', 'assignee', 'description', 'status_history', 'lifecycle'];
 $entryKeys = ['changed_at', 'status', 'user'];
 
 /** Raw JSON values of "id" that must be rejected (null = key missing). */
@@ -104,6 +104,35 @@ $expectedItem = static function (int $id, string $createdAt, string $status, str
 
 /** One expected status history entry. */
 $expectedEntry = static fn (string $changedAt, string $status, array $user): array => ['changed_at' => $changedAt, 'status' => $statuses[$status], 'user' => $user];
+
+/**
+ * The route adds status.is_closed and a final lifecycle key (ui-edit-work-order) to the catalog detail;
+ * the catalog does not. Literals from docs/domain-model.md and db/schema.sql, not computed by the code under test.
+ *
+ * @param array<string, mixed> $detail
+ * @return array<string, mixed>
+ */
+$hintDetail = static function (array $detail): array {
+    $names = ['PENDING' => 'Pendiente', 'ASSIGNED' => 'Asignado', 'SOLVING' => 'En resolución', 'SOLVED' => 'Resuelto', 'CANCELLED' => 'Cancelado'];
+    $rules = ['PENDING' => 'forbidden', 'ASSIGNED' => 'required', 'SOLVING' => 'required', 'SOLVED' => 'required', 'CANCELLED' => 'any'];
+    $lifecycles = [
+        'PENDING' => [['PENDING', 'ASSIGNED', 'CANCELLED'], 'ASSIGNED', null],
+        'ASSIGNED' => [['ASSIGNED', 'PENDING', 'SOLVING', 'CANCELLED'], null, 'PENDING'],
+        'SOLVING' => [['SOLVING', 'SOLVED', 'CANCELLED'], null, null],
+    ];
+    $code = $detail['status']['code'];
+    $detail['status']['is_closed'] = !isset($lifecycles[$code]);
+    if (isset($lifecycles[$code])) {
+        [$codes, $assign, $unassign] = $lifecycles[$code];
+        $detail['lifecycle'] = [
+            'statuses' => array_map(static fn (string $c): array => ['code' => $c, 'name' => $names[$c], 'assignee' => $rules[$c]], $codes),
+            'implicit' => ['assign' => $assign, 'unassign' => $unassign],
+        ];
+    } else {
+        $detail['lifecycle'] = null;
+    }
+    return $detail;
+};
 
 /**
  * The real route table in a Router with a capturing logger.
@@ -412,7 +441,7 @@ $withoutHistory = static function (array $detail): array {
 };
 
 $tests += [
-    'Scenario 1: orders created through create-work-order come back in full with one history entry each' => function () use ($freshSeeded, $insertToken, $realRouter, $call, $json, $expectedItem, $expectedEntry, $seedUsers, $detailKeys, $entryKeys, $assertStandardHeaders, $liveCatalog, $withoutHistory): void {
+    'Scenario 1: orders created through create-work-order come back in full with one history entry each' => function () use ($hintDetail, $freshSeeded, $insertToken, $realRouter, $call, $json, $expectedItem, $expectedEntry, $seedUsers, $detailKeys, $entryKeys, $assertStandardHeaders, $liveCatalog, $withoutHistory): void {
         [$pdo] = $freshSeeded();
         $token = $insertToken($pdo, 1, 3600);
         $f = $realRouter();
@@ -443,13 +472,15 @@ $tests += [
             assert_same(200, $result['status'], "#{$id} status:");
             $assertStandardHeaders($result['headers'], "#{$id}");
             assert_same(['work_order'], array_keys($result['body']), "#{$id} top-level keys:");
-            assert_same(['work_order' => $detail], $result['body'], "#{$id} body:");
+            assert_same(['work_order' => $hintDetail($detail)], $result['body'], "#{$id} body:");
             assert_same($detailKeys, array_keys($result['body']['work_order']), "#{$id} detail keys:");
             foreach ($result['body']['work_order']['status_history'] as $j => $entry) {
                 assert_same($entryKeys, array_keys($entry), "#{$id} entry {$j} keys:");
                 assert_true(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $entry['changed_at']) === 1, "#{$id} entry {$j} changed_at format:");
             }
-            assert_same($listById[$id], $withoutHistory($result['body']['work_order']), "#{$id} equals the list item:");
+            $routeDetail = $withoutHistory($result['body']['work_order']);
+            unset($routeDetail['lifecycle'], $routeDetail['status']['is_closed']);
+            assert_same($listById[$id], $routeDetail, "#{$id} equals the list item (without the edit hints):");
             assert_same($detail, $liveCatalog()->workOrder($id), "#{$id} class equals the route:");
             assert_contains('"location_type":{"id":', $result['raw'], "#{$id} raw has location type:");
             assert_true(preg_match('/"id":"/', $result['raw']) !== 1, "#{$id} ids are not strings:");
@@ -566,7 +597,7 @@ $tests += [
         assert_same($before, $rowCounts($pdo), 'row counts unchanged:');
     },
 
-    'Scenario 6: no username, password hash or token reaches the class result or the response; other body keys are ignored' => function () use ($freshSeeded, $insertToken, $insertFixtureUser, $insertOrder, $insertHistory, $liveCatalog, $realRouter, $call): void {
+    'Scenario 6: no username, password hash or token reaches the class result or the response; other body keys are ignored' => function () use ($hintDetail, $freshSeeded, $insertToken, $insertFixtureUser, $insertOrder, $insertHistory, $liveCatalog, $realRouter, $call): void {
         [$pdo] = $freshSeeded();
         $insertFixtureUser($pdo, 5, 'Probe', 'Uno');
         $insertFixtureUser($pdo, 6, 'Probe', 'Dos');
@@ -599,7 +630,7 @@ $tests += [
             foreach ($bodies as $j => $body) {
                 $result = $call($f['router'], 'get-work-order', "Bearer {$token}", $body);
                 assert_same(200, $result['status'], "route #{$i}/{$j} status:");
-                assert_same(['work_order' => $classResult], $result['body'], "route #{$i}/{$j} body equals class:");
+                assert_same(['work_order' => $hintDetail($classResult)], $result['body'], "route #{$i}/{$j} body equals class plus the edit hints:");
                 $raws["route #{$i}/{$j}"] = $result['raw'];
             }
         }
@@ -653,15 +684,15 @@ $tests += [
         assert_same($before, $rowCounts($pdo), 'row counts unchanged:');
     },
 
-    'Scenario 9: over php -S, login + get-work-order 200 / unknown 404 / bad id 422 / [1] INVALID_JSON / no token 401 / GET 405 (leaves the baseline schema)' => function () use ($freshSeeded, $schemaPath, $usernames, $unauthenticated, $notFound, $validation, $insertOrder, $insertHistory, $expectedItem, $expectedEntry, $seedUsers): void {
+    'Scenario 9: over php -S, login + get-work-order 200 / unknown 404 / bad id 422 / [1] INVALID_JSON / no token 401 / GET 405 (leaves the baseline schema)' => function () use ($hintDetail, $freshSeeded, $schemaPath, $usernames, $unauthenticated, $notFound, $validation, $insertOrder, $insertHistory, $expectedItem, $expectedEntry, $seedUsers): void {
         [$pdo, $passwords] = $freshSeeded();
         $insertOrder($pdo, 1, '2026-07-01 08:00:00', 1, 4, 'ASSIGNED', 'HIGH', 34, 1, 'El aire de la 214 no enfría');
         $insertHistory($pdo, 1, 1, 'PENDING', '2026-07-01 08:00:00', 1);
         $insertHistory($pdo, 2, 1, 'ASSIGNED', '2026-07-01 08:05:00', 3);
-        $expected = ['work_order' => $expectedItem(1, '2026-07-01T08:00:00Z', 'ASSIGNED', 'HIGH', 34, 1, $seedUsers[1], $seedUsers[4], 'El aire de la 214 no enfría') + ['status_history' => [
+        $expected = ['work_order' => $hintDetail($expectedItem(1, '2026-07-01T08:00:00Z', 'ASSIGNED', 'HIGH', 34, 1, $seedUsers[1], $seedUsers[4], 'El aire de la 214 no enfría') + ['status_history' => [
             $expectedEntry('2026-07-01T08:00:00Z', 'PENDING', $seedUsers[1]),
             $expectedEntry('2026-07-01T08:05:00Z', 'ASSIGNED', $seedUsers[3]),
-        ]]];
+        ]])];
         $assertHeaders = static function (array $response, string $label): void {
             assert_same('application/json; charset=utf-8', http_header($response['headers'], 'Content-Type'), "{$label} Content-Type:");
             assert_same('no-store', http_header($response['headers'], 'Cache-Control'), "{$label} Cache-Control:");

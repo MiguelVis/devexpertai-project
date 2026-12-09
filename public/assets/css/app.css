@@ -883,6 +883,36 @@ body[data-page="work-orders"] .hm-content {
   resize: vertical;
 }
 
+/* Edit mode (feature ui-edit-work-order): values that are shown but never sent. */
+.hm-wof-readonly {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background-color: #f1f4f6;
+}
+
+.hm-wof-readonly .hm-label {
+  color: #5f6b7a;
+}
+
+.hm-wof-readonly-value {
+  display: block;
+  color: #282A35;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.hm-wof-readonly-text {
+  white-space: pre-wrap;
+}
+
+.hm-wof-hint {
+  display: block;
+  margin-top: 4px;
+  color: #5f6b7a;
+  font-size: 14px;
+}
+
 .hm-required {
   color: #C62828;
   font-weight: 700;

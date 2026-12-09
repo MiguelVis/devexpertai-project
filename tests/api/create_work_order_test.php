@@ -297,7 +297,7 @@ $tests = [
 
     'source scan: src/WorkOrder resolves codes by DB lookup, uses one UTC_TIMESTAMP and a transaction, no names, ids, defaults or I/O' => function (): void {
         $files = glob(APP_ROOT . '/src/WorkOrder/*.php') ?: [];
-        assert_same(['CreateWorkOrderHandler.php', 'UpdateWorkOrderHandler.php', 'WorkOrderLifecycle.php'], array_map('basename', $files), 'src/WorkOrder files:');
+        assert_same(['CreateWorkOrderHandler.php', 'UpdateWorkOrderHandler.php', 'WorkOrderEditHints.php', 'WorkOrderLifecycle.php'], array_map('basename', $files), 'src/WorkOrder files:');
         $code = (string) file_get_contents(APP_ROOT . '/src/WorkOrder/CreateWorkOrderHandler.php');
         assert_contains("'SELECT id, code, name FROM priorities WHERE code = ?'", $code, 'priority lookup:');
         assert_contains("'SELECT id, code, name FROM statuses WHERE code = ?'", $code, 'status lookup:');

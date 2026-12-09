@@ -76,6 +76,8 @@
     return {
       id: item.id,
       createdAt: item.created_at,
+      // Only an explicit false is open: a missing or non-boolean flag is treated as closed (no Editar).
+      closed: item.status.is_closed !== false,
       status: status,
       priority: priority,
       location: location,
@@ -130,6 +132,7 @@
   const rows = document.getElementById('list-rows');
   let busy = false;
   let reloadPending = false; // a save finished while a load was in flight: load once more when it settles
+  let waiters = [];          // resolvers of the reloadAfterSave promises waiting for that queued load
 
   function show(state) {
     loading.hidden = state !== 'loading';
@@ -199,6 +202,19 @@
     return button;
   }
 
+  function editButton(r) {
+    const button = el('button', 'hm-row-button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-action', 'edit-work-order');
+    button.setAttribute('data-work-order-id', String(r.id));
+    button.setAttribute('aria-label', 'Editar parte #' + r.id);
+    button.setAttribute('title', 'Editar parte #' + r.id);
+    const icon = el('span', 'material-symbols-outlined', 'edit');
+    icon.setAttribute('aria-hidden', 'true');
+    button.appendChild(icon);
+    return button;
+  }
+
   function line(label, valueNode) {
     const p = el('p', 'hm-wo-line');
     p.appendChild(el('span', 'hm-wo-label', label));
@@ -225,6 +241,9 @@
     const foot = el('div', 'hm-wo-card-foot');
     foot.appendChild(viewButton(r));
     foot.appendChild(historyButton(r));
+    if (!r.closed) {
+      foot.appendChild(editButton(r));
+    }
     li.appendChild(foot);
     return li;
   }
@@ -248,6 +267,9 @@
     const actions = cell(viewButton(r));
     actions.classList.add('hm-wo-actions');
     actions.appendChild(historyButton(r));
+    if (!r.closed) {
+      actions.appendChild(editButton(r));
+    }
     return tr;
   }
 
@@ -291,6 +313,7 @@
     } catch (e) {
       pending = Promise.reject(e);
     }
+    // Resolves when this load has been shown (never rejects), after starting a queued reload if any.
     return Promise.resolve(pending).then(
       function (result) {
         busy = false;
@@ -302,23 +325,78 @@
         show('error');
         loadAgain();
       }
-    );
+    ).then(undefined, function () {
+      busy = false;
+    });
   }
 
   function loadAgain() {
     if (reloadPending) {
       reloadPending = false;
-      load();
+      const waiting = waiters;
+      waiters = [];
+      load().then(function () {
+        for (let i = 0; i < waiting.length; i++) {
+          waiting[i]();
+        }
+      });
     }
   }
 
   // Called after the form saved a work order: the new order must not be missing from the list.
+  // Returns a promise resolved when the reload that includes the save has finished (also when it had
+  // to be queued behind a running load); it never rejects.
   function reloadAfterSave() {
     if (busy) {
       reloadPending = true;
-    } else {
-      load();
+      return new Promise(function (resolve) {
+        waiters.push(resolve);
+      });
     }
+    return load();
+  }
+
+  // Walks the fake-DOM-friendly children tree for the row button with this data-action and id.
+  function findRowButton(node, action, id) {
+    const kids = node.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      const child = kids[i];
+      if (child.tagName === 'BUTTON' && child.getAttribute('data-action') === action && child.getAttribute('data-work-order-id') === String(id)) {
+        return child;
+      }
+      const found = findRowButton(child, action, id);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  // Focus after a reload: the row's button for this action in the same layout ('cards' or 'table'); if it is
+  // gone (the order closed) the row's Ver button; when the list shows its error panel the old rows are hidden,
+  // so the retry button; when the row vanished too, the first "Nuevo parte" button. Returns the focused node
+  // or null.
+  function focusAction(action, id, kind) {
+    const container = kind === 'table' ? rows : cards;
+    let target = null;
+    if (!errorPanel.hidden) {
+      target = retry;
+    } else {
+      target = findRowButton(container, action, id) || findRowButton(container, 'view-work-order', id);
+    }
+    if (!target && newButtons.length > 0) {
+      target = newButtons[0];
+    }
+    if (target && typeof target.focus === 'function') {
+      target.focus();
+    }
+    return target || null;
+  }
+
+  function editedRow(id, kind) {
+    reloadAfterSave().then(function () {
+      focusAction('edit-work-order', id, kind);
+    });
   }
 
   retry.addEventListener('click', function () {
@@ -343,8 +421,24 @@
         HM.workOrderDetail.open({ workOrderId: id, trigger: button });      }
     } else if (action === 'view-history' && HM.statusHistory) {
       HM.statusHistory.open({ workOrderId: id, trigger: button });
+    } else if (action === 'edit-work-order' && HM.workOrderForm) {
+      // Both layouts are always in the DOM: remember which one the click came from for the focus afterwards.
+      const kind = typeof button.closest === 'function' && button.closest('tr') ? 'table' : 'cards';
+      HM.workOrderForm.open({
+        mode: 'edit',
+        workOrderId: id,
+        trigger: button,
+        onSaved: function () {
+          editedRow(id, kind);
+        },
+        onStale: function () {
+          reloadAfterSave();
+        }
+      });
     }
   });
+
+  HM.workOrders.focusAction = focusAction;
 
   const newButtons = document.querySelectorAll('[data-action="new-manual"]');
   for (let i = 0; i < newButtons.length; i++) {

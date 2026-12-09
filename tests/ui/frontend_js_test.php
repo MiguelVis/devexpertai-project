@@ -132,6 +132,15 @@ return [
         assert_true((int) $m[1] >= 80, 'work order form harness ran only ' . $m[1] . ' assertions.');
     },
 
+    'work-order-form.js edit-mode harness passes (statusRules / buildPatch / validate / outcome tables, prefill, status options from the lifecycle, patch bodies, conflicts, load failures, discard, dialog slot, text only)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/work_order_edit_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 700));
+        assert_same(0, $run['exit'], 'work order edit harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'work order edit harness output: ' . $detail);
+        assert_true((int) $m[1] >= 400, 'work order edit harness ran only ' . $m[1] . ' assertions.');
+    },
+
     'status-history.js harness passes (parse/view tables, newest first, cards and table, history dialog, retry, focus, close paths, text only)' => function () use ($node): void {
         $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/status_history_harness.js', APP_ROOT . '/public']);
         $out = trim($run['stdout']);

@@ -35,10 +35,21 @@ return [
         foreach ([
             'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'error.message', '.status ===', '.status !==', '.status ==',
             'fetch(', 'Storage', 'XMLHttpRequest', 'console', 'cookie', "'/api", '"/api', '`/api', 'http://', 'https://',
-            'status_id', 'creator', 'created_at', 'priority_id', '.sort(', 'eval(',
+            'status_id', 'priority_id', '.sort(', 'eval(',
         ] as $forbidden) {
             assert_true(stripos($js, $forbidden) === false, "work-order-form.js contains '{$forbidden}'.");
         }
+        // ui-edit-work-order: the edit mode reads creator and created_at to show them read-only, so they are
+        // no longer banned file-wide; the two request builders still must not mention them (nor, for the
+        // PATCH body, the description). The harness proves they are never in a request.
+        foreach (['buildBody', 'buildPatch'] as $builder) {
+            assert_same(1, preg_match('/function ' . $builder . '\(.*?\n  \}\n/s', $js, $match), "function {$builder} found:");
+            foreach (['creator', 'created_at', 'user_id:', 'status_id', 'priority_id'] as $forbidden) {
+                assert_true(stripos($match[0], $forbidden) === false, "{$builder} contains '{$forbidden}'.");
+            }
+        }
+        assert_same(1, preg_match('/function buildPatch\(.*?\n  \}\n/s', $js, $patch), 'function buildPatch found:');
+        assert_true(stripos($patch[0], 'description') === false, 'buildPatch must never send the description.');
     },
 
     '(b2) work-order-form.js documents and honours the markDirty option (ui-ai-prefill)' => function (): void {
@@ -82,8 +93,12 @@ return [
         foreach (['[data-action="new-manual"]', "mode: 'create'", 'trigger: trigger', 'onSaved: reloadAfterSave', 'reloadPending', 'HM.workOrderForm'] as $needle) {
             assert_contains($needle, $js);
         }
-        foreach (['hm-fab-ai', 'new-ai', 'initial:', "mode: 'edit'"] as $forbidden) {
+        foreach (['hm-fab-ai', 'new-ai', 'initial:'] as $forbidden) {
             assert_true(!str_contains($js, $forbidden), "work-orders.js contains '{$forbidden}'.");
+        }
+        // ui-edit-work-order: the edit mode is opened only from the row's Editar button (delegated listener).
+        foreach (["mode: 'edit'", "'edit-work-order'", 'workOrderId: id', 'onStale', 'focusAction'] as $needle) {
+            assert_contains($needle, $js);
         }
         assert_same(3, substr_count($js, 'addEventListener'), 'work-orders.js listeners (Reintentar, new-manual and the delegated row actions):');
     },
