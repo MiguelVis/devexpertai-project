@@ -90,6 +90,19 @@ $expectedItem = static function (int $id, string $createdAt, string $status, str
 };
 
 /**
+ * The route adds status.is_closed (ui-edit-work-order) to each catalog item; the catalog does not.
+ *
+ * @param list<array<string, mixed>> $items
+ * @return list<array<string, mixed>>
+ */
+$hintList = static function (array $items): array {
+    foreach ($items as $i => $item) {
+        $items[$i]['status']['is_closed'] = in_array($item['status']['code'], ['SOLVED', 'CANCELLED'], true);
+    }
+    return $items;
+};
+
+/**
  * The real route table in a Router with a capturing logger.
  *
  * @return array{router: Router, log: ArrayObject}
@@ -343,7 +356,7 @@ $rowCounts = static function (PDO $pdo): array {
 };
 
 $tests += [
-    'Scenario 1: three orders created through create-work-order come back newest first with resolved names' => function () use ($freshSeeded, $insertToken, $realRouter, $call, $json, $expectedItem, $seedUsers, $itemKeys, $assertStandardHeaders, $liveCatalog): void {
+    'Scenario 1: three orders created through create-work-order come back newest first with resolved names' => function () use ($hintList, $freshSeeded, $insertToken, $realRouter, $call, $json, $expectedItem, $seedUsers, $itemKeys, $assertStandardHeaders, $liveCatalog): void {
         [$pdo] = $freshSeeded();
         $token = $insertToken($pdo, 1, 3600);
         $f = $realRouter();
@@ -369,7 +382,12 @@ $tests += [
         assert_same(200, $result['status'], 'list status:');
         $assertStandardHeaders($result['headers'], 'list');
         assert_same(['work_orders'], array_keys($result['body']), 'top-level keys:');
-        assert_same(['work_orders' => $expected], $result['body'], 'list body:');
+        assert_same(['work_orders' => $hintList($expected)], $result['body'], 'list body:');
+        foreach ($result['body']['work_orders'] as $i => $item) {
+            assert_same(['code', 'name', 'is_closed'], array_keys($item['status']), "item {$i} status keys:");
+            assert_same($item['status']['code'] === 'PENDING' || $item['status']['code'] === 'ASSIGNED', $item['status']['is_closed'] === false, "item {$i} is_closed boolean:");
+        }
+        assert_contains('"is_closed":false', $result['raw'], 'raw is_closed JSON boolean:');
         foreach ($result['body']['work_orders'] as $i => $item) {
             assert_same($itemKeys, array_keys($item), "item {$i} keys:");
             assert_true(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $item['created_at']) === 1, "item {$i} created_at format:");
@@ -452,7 +470,7 @@ $tests += [
         assert_same('', $items[3]['creator']['last_names'], 'empty last names kept:');
     },
 
-    'Scenario 5: no username, password hash or token reaches the class result or the response; body keys are ignored' => function () use ($freshSeeded, $insertToken, $insertFixtureUser, $insertOrder, $liveCatalog, $realRouter, $call): void {
+    'Scenario 5: no username, password hash or token reaches the class result or the response; body keys are ignored' => function () use ($hintList, $freshSeeded, $insertToken, $insertFixtureUser, $insertOrder, $liveCatalog, $realRouter, $call): void {
         [$pdo] = $freshSeeded();
         $insertFixtureUser($pdo, 5, 'Probe', 'Uno');
         $insertFixtureUser($pdo, 6, 'Probe', 'Dos');
@@ -482,7 +500,7 @@ $tests += [
             foreach ($bodies as $j => $body) {
                 $result = $call($f['router'], 'get-work-orders', "Bearer {$token}", $body);
                 assert_same(200, $result['status'], "route #{$i}/{$j} status:");
-                assert_same(['work_orders' => $classResult], $result['body'], "route #{$i}/{$j} body equals class:");
+                assert_same(['work_orders' => $hintList($classResult)], $result['body'], "route #{$i}/{$j} body equals class plus is_closed:");
                 $raws["route #{$i}/{$j}"] = $result['raw'];
             }
         }
@@ -534,14 +552,14 @@ $tests += [
         assert_same($before, $rowCounts($pdo), 'row counts unchanged:');
     },
 
-    'Scenario 8: over php -S, login + get-work-orders 200 / no token 401 / GET 405 with standard headers (leaves the baseline schema)' => function () use ($freshSeeded, $schemaPath, $usernames, $unauthenticated, $insertOrder, $expectedItem, $seedUsers): void {
+    'Scenario 8: over php -S, login + get-work-orders 200 / no token 401 / GET 405 with standard headers (leaves the baseline schema)' => function () use ($hintList, $freshSeeded, $schemaPath, $usernames, $unauthenticated, $insertOrder, $expectedItem, $seedUsers): void {
         [$pdo, $passwords] = $freshSeeded();
         $insertOrder($pdo, 1, '2026-07-01 08:00:00', 4, null, 'PENDING', 'LOW', 61, 15, 'Vaciar la piscina');
         $insertOrder($pdo, 2, '2026-07-02 08:00:00', 1, 4, 'ASSIGNED', 'HIGH', 34, 1, 'El aire de la 214 no enfría');
-        $expected = ['work_orders' => [
+        $expected = ['work_orders' => $hintList([
             $expectedItem(2, '2026-07-02T08:00:00Z', 'ASSIGNED', 'HIGH', 34, 1, $seedUsers[1], $seedUsers[4], 'El aire de la 214 no enfría'),
             $expectedItem(1, '2026-07-01T08:00:00Z', 'PENDING', 'LOW', 61, 15, $seedUsers[4], null, 'Vaciar la piscina'),
-        ]];
+        ])];
         $assertHeaders = static function (array $response, string $label): void {
             assert_same('application/json; charset=utf-8', http_header($response['headers'], 'Content-Type'), "{$label} Content-Type:");
             assert_same('no-store', http_header($response['headers'], 'Cache-Control'), "{$label} Cache-Control:");

@@ -221,7 +221,8 @@ return [
         // Change 2026-12-09: Ver opens the detail dialog (no page navigation); both row buttons get a tooltip.
         assert_contains('HM.workOrderDetail', $js);
         assert_true(!str_contains($js, 'location.assign') && !str_contains($js, 'work-order.html'), 'work-orders.js must not navigate for Ver.');
-        assert_same(2, substr_count($js, "setAttribute('title'"), 'Both row button builders must set a title (tooltip).');
+        // ui-edit-work-order added the third (Editar) builder, which sets its title too.
+        assert_same(3, substr_count($js, "setAttribute('title'"), 'All three row button builders must set a title (tooltip).');
     },
 
     '(g) app.css has the list rules: cards, table, tags in all eight tones, row button, unassigned, 993px switch, padding' => function (): void {

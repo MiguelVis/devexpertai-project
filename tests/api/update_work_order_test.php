@@ -666,7 +666,10 @@ $tests += [
         $changed = $call($f['router'], 'update-work-order', "Bearer {$token}", $json(['id' => $id, 'status' => 'SOLVING', 'location_id' => 61]));
         assert_same(200, $changed['status'], 'change status:');
         assert_same(['work_order' => $catalog->workOrder($id)], $changed['body'], 'response equals WorkOrderCatalog::workOrder():');
-        assert_same(['work_order' => $catalog->workOrder($id)], $call($f['router'], 'get-work-order', "Bearer {$token}", $json(['id' => $id]))['body'], 'response equals get-work-order:');
+        // get-work-order adds status.is_closed and lifecycle (ui-edit-work-order); update-work-order does not.
+        $read = $call($f['router'], 'get-work-order', "Bearer {$token}", $json(['id' => $id]))['body'];
+        unset($read['work_order']['lifecycle'], $read['work_order']['status']['is_closed']);
+        assert_same(['work_order' => $catalog->workOrder($id)], $read, 'response equals get-work-order without the edit hints:');
     },
 
     'Scenario 12: a failing history insert rolls back the update; the exception propagates and the PDO is not in a transaction' => function () use ($freshSeeded, $makeOrder, $orderRow, $historyCodes, $rowCounts): void {

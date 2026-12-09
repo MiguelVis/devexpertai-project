@@ -32,6 +32,7 @@ use App\Catalog\WorkOrderCatalog;
 use App\Config;
 use App\WorkOrder\CreateWorkOrderHandler;
 use App\WorkOrder\UpdateWorkOrderHandler;
+use App\WorkOrder\WorkOrderEditHints;
 
 return [
     // POST api/login: username + password -> token (docs/specs/api-login.md). No token required.
@@ -82,8 +83,13 @@ return [
     ),
 
     // POST api/get-work-orders: every work order, newest first (docs/specs/api-get-work-orders.md). Body ignored.
+    // Each status also carries is_closed (WorkOrderEditHints, docs/specs/ui-edit-work-order.md); the catalog
+    // and the read tools do not.
     'get-work-orders' => ProtectedEndpoint::fromDefaultConfig(
-        static fn (Request $request): array => ['work_orders' => WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrders()]
+        static function (Request $request): array {
+            $config = Config::loadDefault();
+            return ['work_orders' => WorkOrderEditHints::fromConfig($config)->forList(WorkOrderCatalog::fromConfig($config)->workOrders())];
+        }
     ),
 
     // POST api/get-work-order-inference: AI Prefill for {"description"} -> validated {"prefill"} (creator = token user);
@@ -93,15 +99,17 @@ return [
     ),
     // POST api/get-work-order: {"id": <int >= 1>} -> that work order with its status history, oldest
     // first (docs/specs/api-get-work-order.md). Malformed id: 422 VALIDATION_ERROR before config is
-    // loaded. Unknown id: 404 WORK_ORDER_NOT_FOUND.
+    // loaded. Unknown id: 404 WORK_ORDER_NOT_FOUND. The status also carries is_closed and the order a final
+    // lifecycle key (null when closed) from WorkOrderEditHints (docs/specs/ui-edit-work-order.md).
     'get-work-order' => ProtectedEndpoint::fromDefaultConfig(
         static function (Request $request): array {
             $id = BodyField::positiveId($request->body, 'id', 'Indica un parte de trabajo válido.');
-            $workOrder = WorkOrderCatalog::fromConfig(Config::loadDefault())->workOrder($id);
+            $config = Config::loadDefault();
+            $workOrder = WorkOrderCatalog::fromConfig($config)->workOrder($id);
             if ($workOrder === null) {
                 throw new ApiError(404, 'WORK_ORDER_NOT_FOUND', 'Parte de trabajo no encontrado.');
             }
-            return ['work_order' => $workOrder];
+            return ['work_order' => WorkOrderEditHints::fromConfig($config)->forDetail($workOrder)];
         }
     ),
 

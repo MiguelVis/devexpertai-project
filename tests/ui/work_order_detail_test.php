@@ -173,7 +173,8 @@ return [
             assert_true(!str_contains($js, $forbidden), "work-orders.js contains '{$forbidden}'.");
         }
         // Tooltips: each builder sets a title next to its aria-label (the test fails if either is missing).
-        assert_same(2, substr_count($js, "setAttribute('title'"), "title attributes in work-orders.js:");
+        // ui-edit-work-order added the third (Editar) builder, which sets its title too.
+        assert_same(3, substr_count($js, "setAttribute('title'"), "title attributes in work-orders.js:");
         assert_same(1, preg_match("/'aria-label', 'Ver parte #' \+ r\.id\);\s*button\.setAttribute\('title', 'Ver parte #' \+ r\.id\);/", $js), 'The Ver button title equals its aria-label.');
         assert_same(1, preg_match("/'aria-label', 'Histórico del parte #' \+ r\.id\);\s*button\.setAttribute\('title', 'Histórico del parte #' \+ r\.id\);/", $js), 'The Histórico button title equals its aria-label.');
     },

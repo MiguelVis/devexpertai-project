@@ -63,6 +63,55 @@ final class WorkOrderLifecycle
         return $target;
     }
 
+    /**
+     * Statuses the lifecycle allows from $current (without $current itself), in table order; [] for a
+     * closed or unknown status. Feeds the edit UI hints (feature ui-edit-work-order).
+     *
+     * @return list<string>
+     */
+    public static function nextStatuses(string $current): array
+    {
+        return self::ALLOWED[$current] ?? [];
+    }
+
+    /**
+     * The assignee invariant of a status: 'required', 'forbidden' or 'any' (UI hints only).
+     */
+    public static function assigneeRule(string $code): string
+    {
+        if (in_array($code, self::NEEDS_ASSIGNEE, true)) {
+            return 'required';
+        }
+        return $code === self::PENDING ? 'forbidden' : 'any';
+    }
+
+    /**
+     * The status the server derives when an assignee is set and no status is sent, or null when it
+     * stays the same (or the change is not allowed). Calls resolve(): no second copy of the rules.
+     */
+    public static function implicitOnAssign(string $current): ?string
+    {
+        return self::implicit($current, 1);
+    }
+
+    /**
+     * Likewise when the assignee is cleared and no status is sent.
+     */
+    public static function implicitOnUnassign(string $current): ?string
+    {
+        return self::implicit($current, null);
+    }
+
+    private static function implicit(string $current, ?int $assigneeAfter): ?string
+    {
+        try {
+            $target = self::resolve($current, null, $assigneeAfter);
+        } catch (ApiError) {
+            return null;
+        }
+        return $target === $current ? null : $target;
+    }
+
     private static function conflict(string $message): ApiError
     {
         return new ApiError(409, 'INVALID_STATUS_TRANSITION', $message);

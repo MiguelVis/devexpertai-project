@@ -121,18 +121,24 @@ function makeElement(env, tag, attrs) {
       return child;
     },
     parent: null,
-    // Only the selector the list script uses; walks up the parents the fake DOM tracks.
+    // Only the selectors the list script uses; walks up the parents the fake DOM tracks.
     closest(selector) {
-      if (selector !== 'button[data-action]') {
+      const matches = {
+        'button[data-action]': (n) => n.tagName === 'BUTTON' && n.hasAttribute('data-action'),
+        tr: (n) => n.tagName === 'TR',
+        li: (n) => n.tagName === 'LI'
+      }[selector];
+      if (!matches) {
         throw new Error('unsupported closest selector ' + selector);
       }
       for (let n = el; n; n = n.parent) {
-        if (n.tagName === 'BUTTON' && n.hasAttribute('data-action')) {
+        if (matches(n)) {
           return n;
         }
       }
       return null;
     },
+    focus() { env.focusLog.push(el); },
     get firstChild() { return el.children.length ? el.children[0] : null; },
     get textContent() { return text; },
     set textContent(value) { text = String(value); env.texts.push(text); },
@@ -163,7 +169,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** options.script: results / deferreds / functions handed out by HM.api.post in order. */
 function makeEnv(options) {
   const opts = options || {};
-  const env = { calls: [], texts: [], created: [], cookieReads: 0, cookieWrites: 0, consoleCalls: 0, fetchCalls: 0, storageTouches: 0, replaced: [], assigned: [] };
+  const env = { calls: [], texts: [], created: [], focusLog: [], cookieReads: 0, cookieWrites: 0, consoleCalls: 0, fetchCalls: 0, storageTouches: 0, replaced: [], assigned: [] };
   const ids = parseIds(PAGE);
   const els = new Map();
   for (const [id, t] of ids) {
@@ -296,9 +302,9 @@ test('parse accepts the documented shape and yields plain rows in order', () => 
   const rows = env.HM.workOrders.parse(clone());
   same(rows.map((r) => r.id), [9, 8, 7, 6, 5, 4], 'ids in order');
   same(rows[0], {
-    id: 9, createdAt: '2026-07-01T10:00:00Z', status: { code: 'PENDING', name: 'Pendiente' }, priority: { code: 'HIGH', name: 'Alta' },
+    id: 9, createdAt: '2026-07-01T10:00:00Z', closed: true, status: { code: 'PENDING', name: 'Pendiente' }, priority: { code: 'HIGH', name: 'Alta' },
     location: 'Habitación 109', type: 'Fontanería / Grifería / Fuga9', assignee: null
-  }, 'first row');
+  }, 'first row (no is_closed flag: treated as closed)');
   same(rows[1].assignee, 'Luis Fake Dos', 'assignee full name');
   same(rows[2].assignee, 'Eva', 'last_names empty is trimmed');
   same(env.HM.workOrders.parse({ work_orders: [] }), [], 'empty list is valid');
@@ -747,6 +753,202 @@ test('a save finishing while a load fails still reloads once', async () => {
   await flush();
   same(env.calls.length, 3, 'one extra load after the failed one');
   same(shown(env), LIST, 'the list is shown again');
+});
+
+// ---------- ui-edit-work-order: Editar row button, form opening, reload promise, focus ----------
+
+// Open orders carry status.is_closed === false; closed or malformed flags give no Editar.
+const flagged = () => {
+  const data = clone();
+  const flags = { 9: false, 8: false, 7: false, 6: true, 5: true, 4: 'false' };
+  for (const w of data.work_orders) {
+    w.status.is_closed = flags[w.id];
+  }
+  return data;
+};
+
+test('Editar: a third 44px-style icon button only on rows whose status.is_closed is exactly false, in cards and table', async () => {
+  const env = makeEnv({ script: [success(flagged())] });
+  await flush();
+  const edits = actionButtons(env, 'edit-work-order');
+  same(edits.length, 6, 'three open orders, a card and a row each');
+  same(edits.map((b) => b.getAttribute('data-work-order-id')).sort(), ['7', '7', '8', '8', '9', '9'], 'only the open orders');
+  for (const b of edits) {
+    const id = b.getAttribute('data-work-order-id');
+    same(b.tagName, 'BUTTON', 'a button');
+    same(b.getAttribute('type'), 'button', 'type');
+    same(b.getAttribute('aria-label'), 'Editar parte #' + id, 'aria-label');
+    same(b.getAttribute('title'), 'Editar parte #' + id, 'tooltip equals the aria-label');
+    ok(hasClass(b, 'hm-row-button'), 'same row button class');
+    same(findAll(b, (n) => hasClass(n, 'material-symbols-outlined')).map((n) => n.textContent), ['edit'], 'icon');
+    same(textOf(b), 'edit', 'no visible text beyond the icon name');
+    same(b.listenerCount(), 0, 'no listener of its own');
+  }
+  const foot = findAll(env.el('list-cards').children[0], (n) => hasClass(n, 'hm-wo-card-foot'))[0];
+  same(foot.children.map((b) => b.getAttribute('data-action')), ['view-work-order', 'view-history', 'edit-work-order'], 'card foot: Editar is third');
+  const actions = findAll(env.el('list-rows').children[0], (n) => hasClass(n, 'hm-wo-actions'))[0];
+  same(actions.children.map((b) => b.getAttribute('data-action')), ['view-work-order', 'view-history', 'edit-work-order'], 'actions cell: Editar is third');
+  for (const idx of [3, 4, 5]) { // ids 6, 5, 4: closed, closed, malformed flag
+    const closedFoot = findAll(env.el('list-cards').children[idx], (n) => hasClass(n, 'hm-wo-card-foot'))[0];
+    same(closedFoot.children.map((b) => b.getAttribute('data-action')), ['view-work-order', 'view-history'], 'no Editar on card index ' + idx);
+    const closedActions = findAll(env.el('list-rows').children[idx], (n) => hasClass(n, 'hm-wo-actions'))[0];
+    same(closedActions.children.map((b) => b.getAttribute('data-action')), ['view-work-order', 'view-history'], 'no Editar on row index ' + idx);
+  }
+  same(env.el('list-content').listenerCount(), 1, 'still one delegated listener');
+  const views = env.HM.workOrders.parse(flagged());
+  same(views.map((r) => r.closed), [false, false, false, true, true, true], 'view rows: closed unless exactly false');
+});
+
+test('a missing, null, numeric, string or true is_closed gives no Editar; false gives one', async () => {
+  const data = { work_orders: [] };
+  const flags = [undefined, null, 0, 'false', true, false];
+  flags.forEach((flag, i) => {
+    const o = item(i + 1, '2026-01-01T00:00:00Z', 'PENDING', 'Pendiente', 'LOW', 'Baja', null);
+    if (flag !== undefined) {
+      o.status.is_closed = flag;
+    }
+    data.work_orders.push(o);
+  });
+  const env = makeEnv({ script: [success(data)] });
+  await flush();
+  same(actionButtons(env, 'edit-work-order').map((b) => b.getAttribute('data-work-order-id')), ['6', '6'], 'only the explicit false');
+});
+
+test('clicking Editar opens the form in edit mode with the id, the pressed button and the stale/saved callbacks', async () => {
+  const env = makeEnv({ script: [success(flagged())] });
+  await flush();
+  const opened = [];
+  env.HM.workOrderForm = { open(options) { opened.push(options); return { close() {} }; } };
+  const content = env.el('list-content');
+  const cardEdit = findAll(env.el('list-cards').children[1], (n) => n.getAttribute('data-action') === 'edit-work-order')[0];
+  const rowEdit = findAll(env.el('list-rows').children[0], (n) => n.getAttribute('data-action') === 'edit-work-order')[0];
+  content.fire('click', { target: cardEdit });
+  content.fire('click', { target: rowEdit });
+  const icon = findAll(rowEdit, (n) => hasClass(n, 'material-symbols-outlined'))[0];
+  content.fire('click', { target: icon });
+  same(opened.length, 3, 'one open per click');
+  ok(opened[0].mode === 'edit' && opened[0].workOrderId === 8 && opened[0].trigger === cardEdit, 'card Editar: mode, id 8 and the pressed button');
+  ok(opened[1].mode === 'edit' && opened[1].workOrderId === 9 && opened[1].trigger === rowEdit, 'row Editar: id 9 and the pressed button');
+  ok(opened[2].trigger === rowEdit, 'an icon click reaches the button');
+  ok(typeof opened[0].onSaved === 'function' && typeof opened[0].onStale === 'function' && opened[0].initial === undefined, 'callbacks given, no initial values');
+  same(env.calls.length, 1, 'opening the form calls no endpoint from the list');
+  same(env.assigned, [], 'no navigation');
+  clean(env, 'Editar');
+});
+
+test('without HM.workOrderForm an Editar click does nothing and does not throw; a malformed id never opens the form', async () => {
+  const env = makeEnv({ script: [success(flagged())] });
+  await flush();
+  const content = env.el('list-content');
+  const edit = actionButtons(env, 'edit-work-order')[0];
+  ok(env.HM.workOrderForm === undefined, 'no form module in this harness');
+  content.fire('click', { target: edit });
+  const opened = [];
+  env.HM.workOrderForm = { open(options) { opened.push(options); } };
+  for (const bad of ['abc', '0', '-2', '1.5', '']) {
+    edit.setAttribute('data-work-order-id', bad);
+    content.fire('click', { target: edit });
+  }
+  edit.removeAttribute('data-work-order-id');
+  content.fire('click', { target: edit });
+  same(opened, [], 'nothing opened');
+  same(env.calls.length, 1, 'no API call');
+});
+
+test('onStale reloads the list once without moving focus', async () => {
+  const env = makeEnv({ script: [success(flagged()), success(flagged())] });
+  await flush();
+  let options = null;
+  env.HM.workOrderForm = { open(o) { options = o; return { close() {} }; } };
+  const edit = actionButtons(env, 'edit-work-order')[0];
+  env.el('list-content').fire('click', { target: edit });
+  env.focusLog.length = 0;
+  options.onStale();
+  await flush();
+  same(env.calls.map((c) => c.endpoint), ['get-work-orders', 'get-work-orders'], 'one reload');
+  same(env.focusLog.length, 0, 'focus is left to the dialog');
+});
+
+test('onSaved reloads and then focuses the same row\'s Editar button in the layout it was pressed in', async () => {
+  const env = makeEnv({ script: [success(flagged()), success(flagged()), success(flagged())] });
+  await flush();
+  let options = null;
+  env.HM.workOrderForm = { open(o) { options = o; return { close() {} }; } };
+  const content = env.el('list-content');
+  const rowEdit = findAll(env.el('list-rows').children[1], (n) => n.getAttribute('data-action') === 'edit-work-order')[0];
+  content.fire('click', { target: rowEdit });
+  options.onSaved({ id: 8 });
+  await flush();
+  same(env.calls.length, 2, 'the list reloaded');
+  let focused = env.focusLog[env.focusLog.length - 1];
+  ok(focused && focused !== rowEdit, 'the old trigger was rebuilt: a new element is focused');
+  same(focused.getAttribute('data-action'), 'edit-work-order', 'an Editar button');
+  same(focused.getAttribute('data-work-order-id'), '8', 'of the same order');
+  ok(focused.closest('tr') !== null, 'in the table layout');
+  const cardEdit = findAll(env.el('list-cards').children[2], (n) => n.getAttribute('data-action') === 'edit-work-order')[0];
+  content.fire('click', { target: cardEdit });
+  options.onSaved({ id: 7 });
+  await flush();
+  focused = env.focusLog[env.focusLog.length - 1];
+  same(focused.getAttribute('data-work-order-id'), '7', 'second order');
+  ok(focused.closest('li') !== null && focused.closest('tr') === null, 'in the cards layout');
+});
+
+test('reloadAfterSave returns a promise resolved after the load, also when queued behind a running load; it never rejects', async () => {
+  const slow = deferred();
+  const env = makeEnv({ script: [success(flagged()), slow, success({ work_orders: [] }), failure('NETWORK_ERROR', 0)] });
+  await flush();
+  env.HM.workOrders.load();
+  let queued = false;
+  const p = env.HM.workOrders.reloadAfterSave();
+  ok(p && typeof p.then === 'function', 'a promise');
+  p.then(() => { queued = true; });
+  await flush();
+  same(queued, false, 'not resolved while the first load runs');
+  same(env.calls.length, 2, 'no concurrent request');
+  slow.resolve(success(flagged()));
+  await flush();
+  await flush();
+  same(env.calls.length, 3, 'the queued reload ran');
+  same(queued, true, 'resolved after the queued reload finished');
+  same(shown(env), EMPTY, 'the queued reload is what is shown');
+  // Idle: resolves after its own load; a failing load still resolves.
+  let done = false;
+  env.HM.workOrders.reloadAfterSave().then(() => { done = true; });
+  await flush();
+  same(done, true, 'resolved after a failed load too');
+  same(shown(env), ERROR, 'the failure is shown');
+});
+
+test('focusAction fallbacks: Ver when the order closed, retry when the list errors, Nuevo parte when the row is gone', async () => {
+  const closedNow = flagged();
+  closedNow.work_orders.find((w) => w.id === 8).status.is_closed = true;
+  const env = makeEnv({ script: [success(flagged()), success(closedNow), failure('INTERNAL_ERROR', 500), success({ work_orders: [] })] });
+  await flush();
+  let options = null;
+  env.HM.workOrderForm = { open(o) { options = o; return { close() {} }; } };
+  const content = env.el('list-content');
+  const cardEdit = () => findAll(env.el('list-cards').children[1], (n) => n.getAttribute('data-action') === 'edit-work-order')[0];
+  content.fire('click', { target: cardEdit() });
+  options.onSaved({ id: 8 });
+  await flush();
+  let focused = env.focusLog[env.focusLog.length - 1];
+  same(focused.getAttribute('data-action'), 'view-work-order', 'closed now: the same row\'s Ver');
+  same(focused.getAttribute('data-work-order-id'), '8', 'same order');
+  // The list now errors: the old rows are hidden, so the retry button takes the focus.
+  const open9 = findAll(env.el('list-cards').children[0], (n) => n.getAttribute('data-action') === 'edit-work-order')[0];
+  content.fire('click', { target: open9 });
+  options.onSaved({ id: 9 });
+  await flush();
+  same(shown(env), ERROR, 'error panel shown');
+  ok(env.focusLog[env.focusLog.length - 1] === env.el('list-retry'), 'retry focused');
+  env.el('list-retry').fire('click');
+  await flush();
+  const trigger = env.created.find((n) => n.tagName === 'BUTTON');
+  env.HM.workOrders.focusAction('edit-work-order', 9, 'cards');
+  focused = env.focusLog[env.focusLog.length - 1];
+  same(focused.getAttribute('data-action'), 'new-manual', 'row gone: the first Nuevo parte button');
+  ok(trigger !== undefined, 'fixture sanity');
 });
 
 test('no storage, cookie, console, direct fetch or other endpoint at any point', async () => {
