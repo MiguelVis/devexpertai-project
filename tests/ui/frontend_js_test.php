@@ -114,7 +114,7 @@ return [
         assert_true((int) $m[1] >= 40, 'dashboard harness ran only ' . $m[1] . ' assertions.');
     },
 
-    'work-orders.js harness passes (parse/view/formatDate tables, rows in API order, local time, states, inert buttons, text only)' => function () use ($node): void {
+    'work-orders.js harness passes (parse/view/formatDate tables, rows in API order, local time, states, delegated Ver / Histórico wiring, text only)' => function () use ($node): void {
         $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/work_orders_harness.js', APP_ROOT . '/public']);
         $out = trim($run['stdout']);
         $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
@@ -130,6 +130,24 @@ return [
         assert_same(0, $run['exit'], 'work order form harness: ' . $detail);
         assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'work order form harness output: ' . $detail);
         assert_true((int) $m[1] >= 80, 'work order form harness ran only ' . $m[1] . ' assertions.');
+    },
+
+    'status-history.js harness passes (parse/view tables, newest first, cards and table, history dialog, retry, focus, close paths, text only)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/status_history_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'status history harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'status history harness output: ' . $detail);
+        assert_true((int) $m[1] >= 60, 'status history harness ran only ' . $m[1] . ' assertions.');
+    },
+
+    'work-order-detail.js harness passes (parseId/parse/view tables, every field in order, history, states, retry, text only)' => function () use ($node): void {
+        $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/work_order_detail_harness.js', APP_ROOT . '/public']);
+        $out = trim($run['stdout']);
+        $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
+        assert_same(0, $run['exit'], 'work order detail harness: ' . $detail);
+        assert_same(1, preg_match('/^OK (\d+)$/m', $out, $m), 'work order detail harness output: ' . $detail);
+        assert_true((int) $m[1] >= 50, 'work order detail harness ran only ' . $m[1] . ' assertions.');
     },
 
     'ai-prefill.js harness passes (validate/outcome/toInitial tables, dialog, analysing lock, form hand-off, failure paths, discard, text only)' => function () use ($node): void {

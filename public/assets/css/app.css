@@ -670,6 +670,7 @@ body[data-page="work-orders"] .hm-content {
 .hm-wo-card-foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 8px;
 }
 
@@ -776,6 +777,11 @@ body[data-page="work-orders"] .hm-content {
 
 .hm-wo-table td.hm-wo-actions {
   text-align: right;
+  white-space: nowrap;
+}
+
+.hm-wo-table td.hm-wo-actions .hm-row-button + .hm-row-button {
+  margin-left: 8px;
 }
 
 @media (min-width: 993px) {
@@ -1042,4 +1048,190 @@ body[data-page="work-orders"] .hm-content {
 .hm-aip-dialog .hm-wof-footer .w3-button:disabled {
   opacity: 0.7;
   cursor: wait;
+}
+
+/* ---------- Work order detail and status history (DESIGN.md core screen 4; feature ui-work-order-detail) ----------
+   The detail page (work-order.html) and the history dialog share the history rules: newest-first cards with
+   a left border in the status colour below 993px, a Fecha / Estado / Usuario table from 993px. */
+
+.hm-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: 0 0 8px;
+  color: #00796B;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hm-back:hover {
+  text-decoration: underline;
+}
+
+.hm-back:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+.hm-detail {
+  box-sizing: border-box;
+  max-width: 720px;
+  padding: 16px;
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16), 0 2px 10px 0 rgba(0, 0, 0, 0.12);
+}
+
+.hm-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.hm-detail-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 12px;
+  margin: 0;
+}
+
+.hm-detail-field {
+  min-width: 0;
+}
+
+.hm-detail-field dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: #5f6b7a;
+}
+
+.hm-detail-field dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: #282A35;
+}
+
+.hm-detail-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hm-detail-history {
+  margin-top: 24px;
+}
+
+.hm-detail-section-title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #5f6b7a;
+}
+
+.hm-sh-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hm-sh-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border: 1px solid #cfd8dc;
+  border-left: 4px solid #cfd8dc;
+  border-radius: 4px;
+}
+
+.hm-sh-card[data-code="PENDING"] { border-left-color: #616161; }
+.hm-sh-card[data-code="ASSIGNED"] { border-left-color: #1976D2; }
+.hm-sh-card[data-code="SOLVING"] { border-left-color: #00796B; }
+.hm-sh-card[data-code="SOLVED"] { border-left-color: #2E7D32; }
+.hm-sh-card[data-code="CANCELLED"] { border-left-color: #455A64; }
+
+.hm-sh-date {
+  font-size: 14px;
+  color: #5f6b7a;
+}
+
+.hm-sh-user {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+  color: #282A35;
+}
+
+.hm-sh-table-wrap {
+  display: none;
+}
+
+.hm-sh-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.hm-sh-table th {
+  padding: 8px 12px;
+  border-bottom: 2px solid #cfd8dc;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  color: #5f6b7a;
+}
+
+.hm-sh-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #cfd8dc;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.hm-sh-empty {
+  margin: 0;
+  color: #5f6b7a;
+}
+
+.hm-sh-dialog {
+  max-width: 720px;
+}
+
+.hm-sh-body {
+  overflow-y: auto;
+}
+
+.hm-sh-body .hm-state {
+  padding: 24px 16px;
+}
+
+.hm-sh-close {
+  min-height: 44px;
+}
+
+@media (min-width: 993px) {
+  .hm-detail-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-detail-field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .hm-sh-cards {
+    display: none;
+  }
+
+  .hm-sh-table-wrap {
+    display: block;
+  }
 }

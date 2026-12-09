@@ -4,8 +4,10 @@
    get-work-orders returned, in the order returned: nothing is sorted, filtered or recomputed here, and
    the status / priority names are the API's. The error panel's copy is fixed text in work-orders.html.
    Both "Nuevo parte" buttons ([data-action="new-manual"]) open HM.workOrderForm (work-order-form.js,
-   loaded before this file) and the list reloads after a save. "Ver" and the floating button stay
-   inert here: no listener is attached to them (ui-work-order-detail and ui-ai-prefill wire them). */
+   loaded before this file) and the list reloads after a save. The row buttons ("Ver" and "Histórico")
+   have no listener of their own: one delegated click listener on #list-content reads their data-action;
+   Ver goes to work-order.html?id=<id> and Histórico opens HM.statusHistory (status-history.js). The
+   floating button is not touched here (ui-ai-prefill wires it). */
 (function () {
   'use strict';
 
@@ -182,6 +184,18 @@
     return button;
   }
 
+  function historyButton(r) {
+    const button = el('button', 'hm-row-button');
+    button.setAttribute('type', 'button');
+    button.setAttribute('data-action', 'view-history');
+    button.setAttribute('data-work-order-id', String(r.id));
+    button.setAttribute('aria-label', 'Histórico del parte #' + r.id);
+    const icon = el('span', 'material-symbols-outlined', 'history');
+    icon.setAttribute('aria-hidden', 'true');
+    button.appendChild(icon);
+    return button;
+  }
+
   function line(label, valueNode) {
     const p = el('p', 'hm-wo-line');
     p.appendChild(el('span', 'hm-wo-label', label));
@@ -207,6 +221,7 @@
     li.appendChild(line('Técnico', assigneeNode(r)));
     const foot = el('div', 'hm-wo-card-foot');
     foot.appendChild(viewButton(r));
+    foot.appendChild(historyButton(r));
     li.appendChild(foot);
     return li;
   }
@@ -227,7 +242,9 @@
     cell(el('span', null, r.type));
     cell(assigneeNode(r));
     cell(tag(r.status));
-    cell(viewButton(r)).classList.add('hm-wo-actions');
+    const actions = cell(viewButton(r));
+    actions.classList.add('hm-wo-actions');
+    actions.appendChild(historyButton(r));
     return tr;
   }
 
@@ -303,6 +320,26 @@
 
   retry.addEventListener('click', function () {
     load();
+  });
+
+  // The static container is the only listener; the buttons are rebuilt on every load.
+  content.addEventListener('click', function (event) {
+    const target = event && event.target;
+    const button = target && typeof target.closest === 'function' ? target.closest('button[data-action]') : null;
+    if (!button) {
+      return;
+    }
+    const raw = button.getAttribute('data-work-order-id');
+    if (raw === null || !/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
+      return;
+    }
+    const id = Number(raw);
+    const action = button.getAttribute('data-action');
+    if (action === 'view-work-order') {
+      window.location.assign(HM.appUrl('work-order.html?id=' + id));
+    } else if (action === 'view-history' && HM.statusHistory) {
+      HM.statusHistory.open({ workOrderId: id, trigger: button });
+    }
   });
 
   const newButtons = document.querySelectorAll('[data-action="new-manual"]');

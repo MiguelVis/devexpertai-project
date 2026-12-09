@@ -246,7 +246,7 @@ return [
     },
 
     '(e) body[data-page] names one menu item and main#hm-content sits inside .w3-main' => function (): void {
-        $expected = ['index.html' => 'dashboard', 'work-orders.html' => 'work-orders'];
+        $expected = ['index.html' => 'dashboard', 'work-orders.html' => 'work-orders', 'work-order.html' => 'work-orders'];
         foreach (shell_guarded_pages() as $name => $path) {
             $xpath = new DOMXPath(shell_dom(shell_source($path)));
             $body = shell_one($xpath, '//body', "{$name} body");
@@ -279,7 +279,7 @@ return [
             // work-orders.html (ui-work-order-list) loads work-orders.js the same way, after the work order
             // form component work-order-form.js (ui-create-work-order-manual). ui-ai-prefill adds ai-prefill.js last on both
             // pages (and the form component after dashboard.js on index.html).
-            $pageScripts = ['index.html' => ['assets/js/dashboard.js', 'assets/js/work-order-form.js', 'assets/js/ai-prefill.js'], 'work-orders.html' => ['assets/js/work-order-form.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js']];
+            $pageScripts = ['index.html' => ['assets/js/dashboard.js', 'assets/js/work-order-form.js', 'assets/js/ai-prefill.js'], 'work-orders.html' => ['assets/js/work-order-form.js', 'assets/js/status-history.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js'], 'work-order.html' => ['assets/js/work-orders.js', 'assets/js/status-history.js', 'assets/js/work-order-detail.js']];
             $expectedSrcs = ['assets/js/auth.js', 'assets/js/shell.js'];
             if (isset($pageScripts[$name])) {
                 $expectedSrcs = array_merge($expectedSrcs, $pageScripts[$name]);

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detalle del parte · MaintOps AI</title>
+  <script src="assets/js/auth.js" data-require-session></script>
+  <link rel="icon" type="image/png" href="assets/img/brand/favicon.png">
+  <link rel="apple-touch-icon" href="assets/img/brand/favicon.png">
+  <link rel="stylesheet" href="assets/vendor/w3css/w3.css">
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/css/icons.css">
+  <link rel="stylesheet" href="assets/css/app.css">
+  <script src="assets/js/shell.js" defer></script>
+  <script src="assets/js/work-orders.js" defer></script>
+  <script src="assets/js/status-history.js" defer></script>
+  <script src="assets/js/work-order-detail.js" defer></script>
+</head>
+<body data-app="hotel-maintenance" data-page="work-orders">
+  <!-- hm-shell:start -->
+  <nav id="hm-sidebar" class="w3-sidebar w3-bar-block w3-collapse hm-sidebar" aria-label="Menú principal">
+    <div class="hm-sidebar-brand">
+      <img src="assets/img/brand/logo-mark.png" width="34" height="32" alt="Demo Hotel">
+      <div class="hm-brand-text">
+        <span class="hm-brand-name">MaintOps AI</span>
+        <span class="hm-brand-hotel">Demo Hotel</span>
+      </div>
+      <button type="button" class="hm-icon-button w3-hide-large" data-shell-close aria-label="Cerrar menú">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <div class="hm-user w3-hide-large">
+      <span class="hm-avatar" data-shell-initials aria-hidden="true"></span>
+      <span data-shell-name></span>
+    </div>
+    <a href="index.html" class="w3-bar-item w3-button hm-nav-item" data-nav="dashboard">
+      <span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>
+      <span>Dashboard</span>
+    </a>
+    <a href="work-orders.html" class="w3-bar-item w3-button hm-nav-item" data-nav="work-orders">
+      <span class="material-symbols-outlined" aria-hidden="true">assignment</span>
+      <span>Partes de trabajo</span>
+    </a>
+    <div class="hm-sidebar-footer">
+      <button type="button" class="w3-bar-item w3-button hm-nav-item hm-logout" data-action="logout">
+        <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </nav>
+  <div id="hm-overlay" class="w3-overlay w3-hide-large" data-shell-close></div>
+  <div class="w3-main hm-main">
+    <header class="hm-topbar">
+      <button type="button" id="hm-menu-toggle" class="hm-topbar-button w3-hide-large" aria-controls="hm-sidebar" aria-expanded="false" aria-label="Abrir menú">
+        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+      </button>
+      <div class="hm-topbar-brand w3-hide-large">
+        <img src="assets/img/brand/logo-mark.png" width="34" height="32" alt="Demo Hotel">
+        <div class="hm-brand-text">
+          <span class="hm-brand-name">MaintOps AI</span>
+          <span class="hm-brand-hotel">Demo Hotel</span>
+        </div>
+      </div>
+      <div class="hm-topbar-user">
+        <span class="hm-avatar" data-shell-initials aria-hidden="true"></span>
+        <span class="w3-hide-small w3-hide-medium" data-shell-name></span>
+      </div>
+    </header>
+  <!-- hm-shell:end -->
+    <main id="hm-content" class="hm-content">
+      <h1>Detalle del parte</h1>
+      <noscript>
+        <div class="w3-panel hm-panel hm-panel-danger">Activa JavaScript para usar la aplicación.</div>
+      </noscript>
+      <a class="hm-back" href="work-orders.html">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        <span>Volver a la lista</span>
+      </a>
+      <div id="detail-loading" class="hm-state" role="status">
+        <span class="hm-spinner" aria-hidden="true"></span>
+        <span>Cargando…</span>
+      </div>
+      <div id="detail-error" class="w3-panel hm-panel hm-panel-danger" role="alert" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>No se pudieron cargar los datos.</span>
+        <button type="button" id="detail-retry" class="w3-button w3-white w3-border w3-round hm-retry">Reintentar</button>
+      </div>
+      <div id="detail-notfound" class="w3-panel hm-panel hm-panel-danger" role="alert" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span>No se encontró el parte de trabajo.</span>
+      </div>
+      <div id="detail-content" class="hm-detail" hidden>
+        <div class="hm-detail-header">
+          <div>
+            <span id="detail-id" class="hm-wo-id"></span>
+            <span id="detail-date" class="hm-wo-date"></span>
+          </div>
+          <div id="detail-status" class="hm-detail-status"></div>
+        </div>
+        <dl class="hm-detail-fields">
+          <div class="hm-detail-field">
+            <dt>Tipología 1</dt>
+            <dd id="detail-level1"></dd>
+          </div>
+          <div class="hm-detail-field">
+            <dt>Tipología 2</dt>
+            <dd id="detail-level2"></dd>
+          </div>
+          <div class="hm-detail-field">
+            <dt>Tipología 3</dt>
+            <dd id="detail-level3"></dd>
+          </div>
+          <div class="hm-detail-field">
+            <dt>Ubicación</dt>
+            <dd id="detail-location"></dd>
+          </div>
+          <div class="hm-detail-field">
+            <dt>Prioridad</dt>
+            <dd id="detail-priority"></dd>
+          </div>
+          <div class="hm-detail-field">
+            <dt>Técnico</dt>
+            <dd id="detail-assignee"></dd>
+          </div>
+          <div class="hm-detail-field">
+            <dt>Creado por</dt>
+            <dd id="detail-creator"></dd>
+          </div>
+          <div class="hm-detail-field hm-detail-field-wide">
+            <dt>Descripción</dt>
+            <dd id="detail-description" class="hm-detail-description"></dd>
+          </div>
+        </dl>
+        <section class="hm-detail-history" aria-labelledby="detail-history-title">
+          <h2 id="detail-history-title" class="hm-detail-section-title">Histórico de cambios</h2>
+          <div id="detail-history"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

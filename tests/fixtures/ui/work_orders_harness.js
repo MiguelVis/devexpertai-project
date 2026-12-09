@@ -110,14 +110,28 @@ function makeElement(env, tag, attrs) {
     hasAttribute(name) { return map.has(name); },
     addEventListener(type, fn) { (listeners[type] || (listeners[type] = [])).push(fn); },
     listenerCount() { return Object.values(listeners).reduce((n, list) => n + list.length, 0); },
-    appendChild(child) { el.children.push(child); return child; },
+    appendChild(child) { child.parent = el; el.children.push(child); return child; },
     removeChild(child) {
       const at = el.children.indexOf(child);
       if (at < 0) {
         throw new Error('removeChild: not a child');
       }
       el.children.splice(at, 1);
+      child.parent = null;
       return child;
+    },
+    parent: null,
+    // Only the selector the list script uses; walks up the parents the fake DOM tracks.
+    closest(selector) {
+      if (selector !== 'button[data-action]') {
+        throw new Error('unsupported closest selector ' + selector);
+      }
+      for (let n = el; n; n = n.parent) {
+        if (n.tagName === 'BUTTON' && n.hasAttribute('data-action')) {
+          return n;
+        }
+      }
+      return null;
     },
     get firstChild() { return el.children.length ? el.children[0] : null; },
     get textContent() { return text; },
@@ -127,9 +141,10 @@ function makeElement(env, tag, attrs) {
     get outerHTML() { throw new Error('outerHTML read'); },
     set outerHTML(value) { throw new Error('outerHTML written'); },
     insertAdjacentHTML() { throw new Error('insertAdjacentHTML used'); },
-    fire(type) {
+    // extra: event fields such as target (a click on a descendant bubbles to the delegated listener).
+    fire(type, extra) {
       for (const fn of (listeners[type] || []).slice()) {
-        fn.call(el, { type: type });
+        fn.call(el, Object.assign({ type: type, target: el }, extra || {}));
       }
     }
   };
@@ -148,7 +163,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** options.script: results / deferreds / functions handed out by HM.api.post in order. */
 function makeEnv(options) {
   const opts = options || {};
-  const env = { calls: [], texts: [], created: [], cookieReads: 0, cookieWrites: 0, consoleCalls: 0, fetchCalls: 0, storageTouches: 0, replaced: [] };
+  const env = { calls: [], texts: [], created: [], cookieReads: 0, cookieWrites: 0, consoleCalls: 0, fetchCalls: 0, storageTouches: 0, replaced: [], assigned: [] };
   const ids = parseIds(PAGE);
   const els = new Map();
   for (const [id, t] of ids) {
@@ -179,7 +194,7 @@ function makeEnv(options) {
     setTimeout: setTimeout,
     clearTimeout: clearTimeout,
     console: new Proxy({}, { get: () => () => { env.consoleCalls++; } }),
-    location: { href: ROOT + 'work-orders.html', search: '', replace(url) { env.replaced.push(String(url)); } },
+    location: { href: ROOT + 'work-orders.html', search: '', replace(url) { env.replaced.push(String(url)); }, assign(url) { env.assigned.push(String(url)); } },
     history: { replaceState() {} },
     fetch() { env.fetchCalls++; return Promise.reject(new Error('no fetch')); }
   };
@@ -536,35 +551,123 @@ test('API text appears only as text: markup in names is never parsed', async () 
   same(findAll(row, (n) => n.tagName === 'IMG' || n.tagName === 'SCRIPT').length, 0, 'no element created from API text');
 });
 
-test('Ver and the FAB are inert; both Nuevo parte buttons have exactly one listener and need the form component', async () => {
+const actionButtons = (env, action) => {
+  const is = (n) => n.getAttribute('data-action') === action;
+  return findAll(env.el('list-cards'), is).concat(findAll(env.el('list-rows'), is));
+};
+
+test('Ver and Histórico are wired by one delegated listener; the FAB is inert; Nuevo parte buttons have one listener each', async () => {
   const env = makeEnv({ script: [success(clone())] });
   await flush();
-  const isView = (n) => n.getAttribute('data-action') === 'view-work-order';
-  const buttons = findAll(env.el('list-cards'), isView).concat(findAll(env.el('list-rows'), isView));
-  same(buttons.length, 12, 'one Ver button per card and per row');
-  for (const b of buttons) {
-    same(b.tagName, 'BUTTON', 'Ver is a button');
-    same(b.getAttribute('type'), 'button', 'Ver type');
-    ok(/^Ver parte #\d+$/.test(b.getAttribute('aria-label')), 'Ver aria-label');
-    ok(/^\d+$/.test(b.getAttribute('data-work-order-id')), 'Ver data-work-order-id');
-    same(b.listenerCount(), 0, 'Ver has no listener');
-    ok(!b.hasAttribute('disabled') && !b.hasAttribute('href'), 'Ver not disabled, no href');
+  const views = actionButtons(env, 'view-work-order');
+  const histories = actionButtons(env, 'view-history');
+  same(views.length, 12, 'one Ver button per card and per row');
+  same(histories.length, 12, 'one Histórico button per card and per row');
+  for (const b of views.concat(histories)) {
+    same(b.tagName, 'BUTTON', 'row action is a button');
+    same(b.getAttribute('type'), 'button', 'row action type');
+    ok(/^\d+$/.test(b.getAttribute('data-work-order-id')), 'row action data-work-order-id');
+    same(b.listenerCount(), 0, 'row action has no listener of its own');
+    ok(!b.hasAttribute('disabled') && !b.hasAttribute('href'), 'row action not disabled, no href');
   }
+  for (const b of views) {
+    ok(/^Ver parte #\d+$/.test(b.getAttribute('aria-label')), 'Ver aria-label');
+  }
+  for (const b of histories) {
+    same(b.getAttribute('aria-label'), 'Histórico del parte #' + b.getAttribute('data-work-order-id'), 'Histórico aria-label');
+    const icons = findAll(b, (n) => hasClass(n, 'material-symbols-outlined'));
+    same(icons.map((n) => n.textContent), ['history'], 'Histórico icon');
+    same(icons[0].getAttribute('aria-hidden'), 'true', 'icon is decorative');
+    ok(textOf(b) === 'history', 'Histórico has no visible text');
+  }
+  // Both buttons sit together: Ver first, then Histórico, in the card foot and in the actions cell.
+  const foot = findAll(env.el('list-cards').children[0], (n) => hasClass(n, 'hm-wo-card-foot'))[0];
+  same(foot.children.map((b) => b.getAttribute('data-action')), ['view-work-order', 'view-history'], 'card foot buttons');
+  const actions = findAll(env.el('list-rows').children[0], (n) => hasClass(n, 'hm-wo-actions'))[0];
+  same(actions.children.map((b) => b.getAttribute('data-action')), ['view-work-order', 'view-history'], 'actions cell buttons');
+  same(env.el('list-content').listenerCount(), 1, '#list-content has the one delegated listener');
   same(env.el('hm-fab-ai').listenerCount(), 0, 'the FAB has no listener');
   for (const id of ['hm-new-work-order', 'list-empty-new']) {
     same(env.el(id).listenerCount(), 1, id + ' has exactly one listener');
   }
+  same(env.el('list-retry').listenerCount(), 1, 'Reintentar has one listener');
+  ok(env.created.every((n) => n.listenerCount() === 0), 'no created element has a listener');
   ok(env.HM.workOrderForm === undefined, 'the form component is not part of this page script');
   for (const id of ['hm-new-work-order', 'list-empty-new', 'hm-fab-ai']) {
     env.el(id).fire('click'); // without HM.workOrderForm a click must do nothing and not throw
   }
-  for (const b of buttons) {
-    b.fire('click');
-  }
-  same(env.calls.length, 1, 'no API call from any click');
-  same(env.replaced, [], 'no navigation from any click');
-  same(env.el('list-retry').listenerCount(), 1, 'only Reintentar has a listener');
-  ok(env.created.every((n) => n.listenerCount() === 0), 'no created element has a listener');
+  same(env.calls.length, 1, 'no API call from those clicks');
+  same(env.assigned, [], 'no navigation from those clicks');
+});
+
+test('clicking Ver in a card and in a table row navigates once to work-order.html?id=<id>', async () => {
+  const env = makeEnv({ script: [success(clone())] });
+  await flush();
+  const content = env.el('list-content');
+  const cardView = findAll(env.el('list-cards').children[1], (n) => n.getAttribute('data-action') === 'view-work-order')[0];
+  content.fire('click', { target: cardView });
+  same(env.assigned, [ROOT + 'work-order.html?id=8'], 'card Ver');
+  const rowView = findAll(env.el('list-rows').children[0], (n) => n.getAttribute('data-action') === 'view-work-order')[0];
+  content.fire('click', { target: rowView });
+  same(env.assigned, [ROOT + 'work-order.html?id=8', ROOT + 'work-order.html?id=9'], 'row Ver');
+  // A click on the icon inside the button reaches the button through closest().
+  const icon = findAll(rowView, (n) => hasClass(n, 'material-symbols-outlined'))[0];
+  content.fire('click', { target: icon });
+  same(env.assigned.length, 3, 'icon click counts as a button click');
+  same(env.assigned[2], ROOT + 'work-order.html?id=9', 'icon click target');
+  same(env.calls.length, 1, 'no API call, the list is not reloaded');
+  same(env.replaced, [], 'assign, never replace');
+  clean(env, 'Ver');
+});
+
+test('clicking Histórico opens the history dialog with the order id and that button as the trigger', async () => {
+  const env = makeEnv({ script: [success(clone())] });
+  await flush();
+  const opened = [];
+  env.HM.statusHistory = { open(options) { opened.push(options); return { close() {} }; } };
+  const content = env.el('list-content');
+  const cardHistory = findAll(env.el('list-cards').children[2], (n) => n.getAttribute('data-action') === 'view-history')[0];
+  const rowHistory = findAll(env.el('list-rows').children[3], (n) => n.getAttribute('data-action') === 'view-history')[0];
+  content.fire('click', { target: cardHistory });
+  content.fire('click', { target: rowHistory });
+  same(opened.length, 2, 'one open per click');
+  ok(opened[0].workOrderId === 7 && opened[0].trigger === cardHistory, 'card Histórico: id 7 and the pressed button');
+  ok(opened[1].workOrderId === 6 && opened[1].trigger === rowHistory, 'row Histórico: id 6 and the pressed button');
+  same(env.calls.length, 1, 'the list itself makes no API call for the dialog');
+  same(env.assigned, [], 'no navigation for Histórico');
+});
+
+test('without HM.statusHistory a Histórico click does nothing; other targets and malformed ids are ignored', async () => {
+  const env = makeEnv({ script: [success(clone())] });
+  await flush();
+  const content = env.el('list-content');
+  const history = actionButtons(env, 'view-history')[0];
+  ok(env.HM.statusHistory === undefined, 'status-history.js is not loaded in this harness');
+  content.fire('click', { target: history }); // must not throw
+  const opened = [];
+  env.HM.statusHistory = { open(options) { opened.push(options); } };
+  const card = env.el('list-cards').children[0];
+  content.fire('click', { target: card }); // a non-action element
+  content.fire('click', { target: findAll(card, (n) => hasClass(n, 'hm-wo-id'))[0] });
+  content.fire('click', {});
+  content.fire('click', { target: null });
+  history.setAttribute('data-work-order-id', 'abc');
+  content.fire('click', { target: history });
+  history.setAttribute('data-work-order-id', '0');
+  content.fire('click', { target: history });
+  history.setAttribute('data-work-order-id', '1.5');
+  content.fire('click', { target: history });
+  history.removeAttribute('data-work-order-id');
+  content.fire('click', { target: history });
+  same(opened, [], 'nothing opened');
+  const view = actionButtons(env, 'view-work-order')[0];
+  view.setAttribute('data-work-order-id', '-3');
+  content.fire('click', { target: view });
+  const other = env.created.find((n) => n.tagName === 'BUTTON');
+  other.setAttribute('data-action', 'something-else');
+  content.fire('click', { target: other });
+  same(env.assigned, [], 'no navigation');
+  same(env.calls.length, 1, 'no API call');
 });
 
 test('Nuevo parte opens the form in create mode with the pressed button as trigger; onSaved reloads the list', async () => {
