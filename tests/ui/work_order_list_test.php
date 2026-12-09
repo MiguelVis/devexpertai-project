@@ -181,18 +181,18 @@ return [
         }
     },
 
-    '(e) <head> scripts in order: auth.js guard (no defer), shell.js, work-order-form.js, status-history.js, work-orders.js, ai-prefill.js (all defer); other pages do not load it' => function (): void {
+    '(e) <head> scripts in order: auth.js guard (no defer), shell.js, work-order-form.js, status-history.js, work-order-detail.js, work-orders.js, ai-prefill.js (all defer); other pages do not load it' => function (): void {
         $xpath = new DOMXPath(wolist_dom(wolist_source(APP_ROOT . '/public/work-orders.html')));
         $scripts = $xpath->query('//head/script');
         $srcs = [];
         foreach ($scripts as $script) {
             $srcs[] = $script->getAttribute('src');
         }
-        assert_same(['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/work-order-form.js', 'assets/js/status-history.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js'], $srcs, 'head scripts:');
+        assert_same(['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/work-order-form.js', 'assets/js/status-history.js', 'assets/js/work-order-detail.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js'], $srcs, 'head scripts:');
         assert_true($scripts->item(0)->hasAttribute('data-require-session'), 'auth.js lacks data-require-session.');
         assert_true(!$scripts->item(0)->hasAttribute('defer') && !$scripts->item(0)->hasAttribute('async'), 'auth.js must not be deferred.');
-        for ($i = 1; $i <= 5; $i++) {
-            assert_true($scripts->item($i)->hasAttribute('defer'), 'shell.js, work-order-form.js, status-history.js, work-orders.js and ai-prefill.js must be deferred.');
+        for ($i = 1; $i <= 6; $i++) {
+            assert_true($scripts->item($i)->hasAttribute('defer'), 'shell.js, work-order-form.js, status-history.js, work-order-detail.js, work-orders.js and ai-prefill.js must be deferred.');
         }
         assert_same(0, $xpath->query('//body//script')->length, 'No scripts in <body>:');
         foreach (['index.html', 'login.html'] as $other) {
@@ -218,6 +218,10 @@ return [
         assert_contains("'view-work-order'", $js);
         assert_contains("'view-history'", $js);
         assert_contains('content.addEventListener', $js);
+        // Change 2026-12-09: Ver opens the detail dialog (no page navigation); both row buttons get a tooltip.
+        assert_contains('HM.workOrderDetail', $js);
+        assert_true(!str_contains($js, 'location.assign') && !str_contains($js, 'work-order.html'), 'work-orders.js must not navigate for Ver.');
+        assert_same(2, substr_count($js, "setAttribute('title'"), 'Both row button builders must set a title (tooltip).');
     },
 
     '(g) app.css has the list rules: cards, table, tags in all eight tones, row button, unassigned, 993px switch, padding' => function (): void {

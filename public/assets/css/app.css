@@ -1051,36 +1051,19 @@ body[data-page="work-orders"] .hm-content {
 }
 
 /* ---------- Work order detail and status history (DESIGN.md core screen 4; feature ui-work-order-detail) ----------
-   The detail page (work-order.html) and the history dialog share the history rules: newest-first cards with
+   The detail dialog (opened by "Ver") and the history dialog share the history rules: newest-first cards with
    a left border in the status colour below 993px, a Fecha / Estado / Usuario table from 993px. */
 
-.hm-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  margin: 0 0 8px;
-  color: #00796B;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.hm-back:hover {
-  text-decoration: underline;
-}
-
-.hm-back:focus-visible {
-  outline: 3px solid #00796B;
-  outline-offset: 2px;
-}
-
-.hm-detail {
-  box-sizing: border-box;
+.hm-wod-dialog {
   max-width: 720px;
-  padding: 16px;
-  background-color: #ffffff;
-  border-radius: 4px;
-  box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16), 0 2px 10px 0 rgba(0, 0, 0, 0.12);
+}
+
+.hm-wod-body {
+  overflow-y: auto;
+}
+
+.hm-wod-body .hm-state {
+  padding: 24px 16px;
 }
 
 .hm-detail-header {

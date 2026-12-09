@@ -6,8 +6,9 @@
    Both "Nuevo parte" buttons ([data-action="new-manual"]) open HM.workOrderForm (work-order-form.js,
    loaded before this file) and the list reloads after a save. The row buttons ("Ver" and "Histórico")
    have no listener of their own: one delegated click listener on #list-content reads their data-action;
-   Ver goes to work-order.html?id=<id> and Histórico opens HM.statusHistory (status-history.js). The
-   floating button is not touched here (ui-ai-prefill wires it). */
+   Ver opens the detail dialog (HM.workOrderDetail, work-order-detail.js) and Histórico opens the history
+   dialog (HM.statusHistory, status-history.js), both loaded before this file. Both buttons carry a title
+   (tooltip) equal to their aria-label. The floating button is not touched here (ui-ai-prefill wires it). */
 (function () {
   'use strict';
 
@@ -178,6 +179,7 @@
     button.setAttribute('data-action', 'view-work-order');
     button.setAttribute('data-work-order-id', String(r.id));
     button.setAttribute('aria-label', 'Ver parte #' + r.id);
+    button.setAttribute('title', 'Ver parte #' + r.id);
     const icon = el('span', 'material-symbols-outlined', 'visibility');
     icon.setAttribute('aria-hidden', 'true');
     button.appendChild(icon);
@@ -190,6 +192,7 @@
     button.setAttribute('data-action', 'view-history');
     button.setAttribute('data-work-order-id', String(r.id));
     button.setAttribute('aria-label', 'Histórico del parte #' + r.id);
+    button.setAttribute('title', 'Histórico del parte #' + r.id);
     const icon = el('span', 'material-symbols-outlined', 'history');
     icon.setAttribute('aria-hidden', 'true');
     button.appendChild(icon);
@@ -336,7 +339,8 @@
     const id = Number(raw);
     const action = button.getAttribute('data-action');
     if (action === 'view-work-order') {
-      window.location.assign(HM.appUrl('work-order.html?id=' + id));
+      if (HM.workOrderDetail) {
+        HM.workOrderDetail.open({ workOrderId: id, trigger: button });      }
     } else if (action === 'view-history' && HM.statusHistory) {
       HM.statusHistory.open({ workOrderId: id, trigger: button });
     }

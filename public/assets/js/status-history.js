@@ -1,7 +1,8 @@
 /* Status history of a work order (feature ui-work-order-detail). Needs auth.js loaded; the date and name
    helpers come from work-orders.js (HM.workOrders.formatDate / fullName), read at call time so the script
-   order does not matter. One component shared by the detail page (render) and the list's "Histórico"
-   dialog (open). The API returns the entries oldest first; the component shows them newest first, in
+   order does not matter. One component shared by the detail dialog (render, work-order-detail.js) and the
+   list's "Histórico" dialog (open). Both dialogs share one slot (claimDialog) so only one is open at a
+   time, and the detail dialog reuses this file's DOM helpers (dom). The API returns the entries oldest first; the component shows them newest first, in
    cards below 993px and in a table from 993px (CSS picks one). Only the timestamp, the status and the user
    are shown. All API text goes in through textContent; the dialog's copy is fixed client text.
 
@@ -11,7 +12,9 @@
      HM.statusHistory.view(result) -> 'history' | 'notfound' | 'redirect' | 'error'
      HM.statusHistory.tag(info) -> the status tag span
      HM.statusHistory.render(container, entries)
-     HM.statusHistory.open({ workOrderId, trigger }) -> { close() } | null (already open or bad id) */
+     HM.statusHistory.open({ workOrderId, trigger }) -> { close() } | null (slot taken or bad id)
+     HM.statusHistory.claimDialog() -> release function | null (slot taken)
+     HM.statusHistory.dom -> { el, icon, clear, focusNode } */
 (function () {
   'use strict';
 
@@ -200,15 +203,32 @@
     container.appendChild(tableNode(list));
   }
 
-  let current = null;
+  // One slot for the list's dialogs (this history dialog and the detail dialog of work-order-detail.js):
+  // claimDialog() returns a release function, or null while another dialog holds the slot.
+  let slotTaken = false;
 
-  function open(options) {
-    if (current) {
+  function claimDialog() {
+    if (slotTaken) {
       return null;
     }
+    slotTaken = true;
+    let released = false;
+    return function release() {
+      if (!released) {
+        released = true;
+        slotTaken = false;
+      }
+    };
+  }
+
+  function open(options) {
     const opts = isObject(options) ? options : {};
     const workOrderId = opts.workOrderId;
     if (!Number.isInteger(workOrderId) || workOrderId < 1) {
+      return null;
+    }
+    const release = claimDialog();
+    if (release === null) {
       return null;
     }
     const trigger = opts.trigger || null;
@@ -286,7 +306,7 @@
       if (modal.parentNode === doc.body) {
         doc.body.removeChild(modal);
       }
-      current = null;
+      release();
       if (trigger && trigger.isConnected !== false) {
         focusNode(trigger);
       }
@@ -345,7 +365,6 @@
       }
     });
 
-    current = st;
     doc.body.appendChild(modal);
     modal.style.display = 'block';
     focusNode(closeButton);
@@ -361,6 +380,8 @@
     tag: tag,
     render: render,
     open: open,
+    claimDialog: claimDialog,
+    dom: { el: el, icon: icon, clear: clear, focusNode: focusNode },
     copy: copy
   };
 }());

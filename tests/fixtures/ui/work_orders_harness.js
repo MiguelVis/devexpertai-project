@@ -572,9 +572,11 @@ test('Ver and Histórico are wired by one delegated listener; the FAB is inert; 
   }
   for (const b of views) {
     ok(/^Ver parte #\d+$/.test(b.getAttribute('aria-label')), 'Ver aria-label');
+    same(b.getAttribute('title'), b.getAttribute('aria-label'), 'Ver tooltip equals its aria-label');
   }
   for (const b of histories) {
     same(b.getAttribute('aria-label'), 'Histórico del parte #' + b.getAttribute('data-work-order-id'), 'Histórico aria-label');
+    same(b.getAttribute('title'), b.getAttribute('aria-label'), 'Histórico tooltip equals its aria-label');
     const icons = findAll(b, (n) => hasClass(n, 'material-symbols-outlined'));
     same(icons.map((n) => n.textContent), ['history'], 'Histórico icon');
     same(icons[0].getAttribute('aria-hidden'), 'true', 'icon is decorative');
@@ -600,24 +602,42 @@ test('Ver and Histórico are wired by one delegated listener; the FAB is inert; 
   same(env.assigned, [], 'no navigation from those clicks');
 });
 
-test('clicking Ver in a card and in a table row navigates once to work-order.html?id=<id>', async () => {
+test('clicking Ver in a card and in a table row opens the detail dialog with the order id and that button as the trigger', async () => {
   const env = makeEnv({ script: [success(clone())] });
   await flush();
+  const opened = [];
+  env.HM.workOrderDetail = { open(options) { opened.push(options); return { close() {} }; } };
   const content = env.el('list-content');
   const cardView = findAll(env.el('list-cards').children[1], (n) => n.getAttribute('data-action') === 'view-work-order')[0];
   content.fire('click', { target: cardView });
-  same(env.assigned, [ROOT + 'work-order.html?id=8'], 'card Ver');
+  same(opened.length, 1, 'card Ver opens once');
+  ok(opened[0].workOrderId === 8 && opened[0].trigger === cardView, 'card Ver: id 8 and the pressed button');
   const rowView = findAll(env.el('list-rows').children[0], (n) => n.getAttribute('data-action') === 'view-work-order')[0];
   content.fire('click', { target: rowView });
-  same(env.assigned, [ROOT + 'work-order.html?id=8', ROOT + 'work-order.html?id=9'], 'row Ver');
+  same(opened.length, 2, 'row Ver opens once');
+  ok(opened[1].workOrderId === 9 && opened[1].trigger === rowView, 'row Ver: id 9 and the pressed button');
   // A click on the icon inside the button reaches the button through closest().
   const icon = findAll(rowView, (n) => hasClass(n, 'material-symbols-outlined'))[0];
   content.fire('click', { target: icon });
-  same(env.assigned.length, 3, 'icon click counts as a button click');
-  same(env.assigned[2], ROOT + 'work-order.html?id=9', 'icon click target');
+  same(opened.length, 3, 'icon click counts as a button click');
+  ok(opened[2].workOrderId === 9 && opened[2].trigger === rowView, 'icon click: the button is the trigger');
   same(env.calls.length, 1, 'no API call, the list is not reloaded');
-  same(env.replaced, [], 'assign, never replace');
+  same(env.assigned, [], 'no navigation: the detail is a dialog');
+  same(env.replaced, [], 'no redirect');
   clean(env, 'Ver');
+});
+
+test('without HM.workOrderDetail a Ver click does nothing and does not throw', async () => {
+  const env = makeEnv({ script: [success(clone())] });
+  await flush();
+  ok(env.HM.workOrderDetail === undefined, 'work-order-detail.js is not loaded in this harness');
+  const content = env.el('list-content');
+  for (const view of actionButtons(env, 'view-work-order')) {
+    content.fire('click', { target: view });
+  }
+  same(env.assigned, [], 'no navigation');
+  same(env.calls.length, 1, 'no API call');
+  clean(env, 'Ver without the module');
 });
 
 test('clicking Histórico opens the history dialog with the order id and that button as the trigger', async () => {
@@ -660,9 +680,14 @@ test('without HM.statusHistory a Histórico click does nothing; other targets an
   history.removeAttribute('data-work-order-id');
   content.fire('click', { target: history });
   same(opened, [], 'nothing opened');
+  const detailOpened = [];
+  env.HM.workOrderDetail = { open(options) { detailOpened.push(options); } };
   const view = actionButtons(env, 'view-work-order')[0];
   view.setAttribute('data-work-order-id', '-3');
   content.fire('click', { target: view });
+  view.setAttribute('data-work-order-id', 'abc');
+  content.fire('click', { target: view });
+  same(detailOpened, [], 'a malformed id never opens the detail');
   const other = env.created.find((n) => n.tagName === 'BUTTON');
   other.setAttribute('data-action', 'something-else');
   content.fire('click', { target: other });

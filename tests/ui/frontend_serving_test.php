@@ -21,12 +21,12 @@ function frontend_served_refs(string $html): array
 }
 
 return [
-    'php -S serves /, index.html, work-orders.html, work-order.html (with and without ?id=), login.html and every referenced asset' => function (): void {
+    'php -S serves /, index.html, work-orders.html, login.html and every referenced asset (work-order-detail.js via work-orders.html; the old work-order.html page is gone)' => function (): void {
         $server = start_dev_server(APP_ROOT . '/public');
         try {
             $base = $server['base_url'];
             $assets = [];
-            foreach (['/', '/index.html', '/work-orders.html', '/work-order.html', '/work-order.html?id=1', '/login.html'] as $page) {
+            foreach (['/', '/index.html', '/work-orders.html', '/login.html'] as $page) {
                 $res = http_request('GET', $base . $page);
                 assert_same(200, $res['status'], "GET {$page}:");
                 $type = (string) http_header($res['headers'], 'Content-Type');
@@ -37,6 +37,7 @@ return [
             }
             assert_true(isset($assets['assets/js/auth.js'], $assets['assets/js/login.js'], $assets['assets/js/shell.js'], $assets['assets/js/dashboard.js'], $assets['assets/js/work-orders.js'], $assets['assets/js/work-order-form.js'], $assets['assets/js/ai-prefill.js'], $assets['assets/js/status-history.js'], $assets['assets/js/work-order-detail.js'], $assets['assets/css/app.css'], $assets['assets/img/brand/logo-mark.png'], $assets['work-orders.html']), 'Expected app assets not referenced.');
             assert_true(!isset($assets['assets/js/home.js']), 'home.js is still referenced.');
+            assert_same(404, http_request('GET', $base . '/work-order.html')['status'], 'GET work-order.html (removed page):');
             assert_same(404, http_request('GET', $base . '/assets/js/home.js')['status'], 'GET assets/js/home.js:');
             foreach (array_keys($assets) as $ref) {
                 $res = http_request('GET', $base . '/' . $ref);

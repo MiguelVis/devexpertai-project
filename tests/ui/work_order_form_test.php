@@ -64,9 +64,10 @@ return [
         $shell = $position('<script src="assets/js/shell.js" defer></script>');
         $form = $position('<script src="assets/js/work-order-form.js" defer></script>');
         $history = $position('<script src="assets/js/status-history.js" defer></script>');
+        $detail = $position('<script src="assets/js/work-order-detail.js" defer></script>');
         $list = $position('<script src="assets/js/work-orders.js" defer></script>');
-        assert_true($auth !== false && $shell !== false && $form !== false && $history !== false && $list !== false, 'A head script tag is missing.');
-        assert_true($auth < $shell && $shell < $form && $form < $history && $history < $list, 'Head scripts must be auth, shell, work-order-form, status-history, work-orders.');
+        assert_true($auth !== false && $shell !== false && $form !== false && $history !== false && $detail !== false && $list !== false, 'A head script tag is missing.');
+        assert_true($auth < $shell && $shell < $form && $form < $history && $history < $detail && $detail < $list, 'Head scripts must be auth, shell, work-order-form, status-history, work-order-detail, work-orders.');
         assert_same(1, substr_count($html, 'work-order-form.js'), 'work-order-form.js is loaded once:');
         // ui-ai-prefill: index.html loads the form once too (the AI dialog opens it from the dashboard).
         assert_same(1, substr_count(wof_source(APP_ROOT . '/public/index.html'), 'work-order-form.js'), 'index.html loads work-order-form.js once:');

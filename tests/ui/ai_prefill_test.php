@@ -60,7 +60,7 @@ return [
     '(c) head scripts: ai-prefill.js is the last script of index.html and work-orders.html, loaded once and deferred; login.html does not load it' => function (): void {
         $expected = [
             'index.html' => ['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/dashboard.js', 'assets/js/work-order-form.js', 'assets/js/ai-prefill.js'],
-            'work-orders.html' => ['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/work-order-form.js', 'assets/js/status-history.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js'],
+            'work-orders.html' => ['assets/js/auth.js', 'assets/js/shell.js', 'assets/js/work-order-form.js', 'assets/js/status-history.js', 'assets/js/work-order-detail.js', 'assets/js/work-orders.js', 'assets/js/ai-prefill.js'],
         ];
         foreach ($expected as $page => $srcs) {
             assert_same($srcs, aip_head_scripts($page), "{$page} head scripts:");

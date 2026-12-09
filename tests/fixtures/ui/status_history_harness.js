@@ -645,6 +645,63 @@ test('no storage, cookie, console, direct fetch or other endpoint at any point',
   ok(env.body.children.length === 0, 'the dialog removed itself');
 });
 
+test('claimDialog hands out one slot: a second claim is null, release (once) frees it, open uses it', async () => {
+  const env = makeEnv({ script: [success(orderBody(1, clone(HISTORY))), success(orderBody(2, []))] });
+  const sh = env.HM.statusHistory;
+  ok(typeof sh.claimDialog === 'function', 'claimDialog exposed');
+  const release = sh.claimDialog();
+  ok(typeof release === 'function', 'the first claim returns a release function');
+  same(sh.claimDialog(), null, 'a second claim while taken');
+  same(sh.open({ workOrderId: 1, trigger: null }), null, 'open is blocked by a claim held elsewhere');
+  same(env.calls.length, 0, 'a blocked open sends no request');
+  ok(modalOf(env) === undefined, 'a blocked open builds nothing');
+  release();
+  release(); // releasing twice is harmless
+  const handle = sh.open({ workOrderId: 1, trigger: null });
+  ok(handle !== null, 'open works after the release');
+  same(sh.claimDialog(), null, 'an open history dialog holds the slot');
+  handle.close();
+  const again = sh.claimDialog();
+  ok(typeof again === 'function', 'closing releases the slot');
+  again();
+  // A stale release function cannot free a slot that a newer claim holds.
+  const a = sh.claimDialog();
+  a();
+  const b = sh.claimDialog();
+  a();
+  same(sh.claimDialog(), null, 'a stale release does not free the newer claim');
+  b();
+  ok(sh.claimDialog() !== null, 'the newer release frees it');
+});
+
+test('a bad id does not take the slot', () => {
+  const env = makeEnv();
+  same(env.HM.statusHistory.open({ workOrderId: 0, trigger: null }), null, 'bad id');
+  ok(typeof env.HM.statusHistory.claimDialog() === 'function', 'the slot is still free');
+});
+
+test('dom exposes the skeleton helpers el, icon, clear and focusNode', () => {
+  const env = makeEnv();
+  const dom = env.HM.statusHistory.dom;
+  for (const name of ['el', 'icon', 'clear', 'focusNode']) {
+    ok(typeof dom[name] === 'function', name + ' exposed');
+  }
+  const node = dom.el('div', 'a b', 'texto');
+  same(node.tagName, 'DIV', 'el tag');
+  ok(hasClass(node, 'a') && hasClass(node, 'b'), 'el classes');
+  same(node.textContent, 'texto', 'el text');
+  const icon = dom.icon('close');
+  same(icon.textContent, 'close', 'icon name');
+  same(icon.getAttribute('aria-hidden'), 'true', 'icon is hidden from assistive tech');
+  ok(hasClass(icon, 'material-symbols-outlined'), 'icon class');
+  node.appendChild(dom.el('span'));
+  dom.clear(node);
+  same(node.children.length, 0, 'clear');
+  dom.focusNode(node);
+  ok(env.active === node, 'focusNode focuses');
+  dom.focusNode(null); // no throw
+});
+
 (async () => {
   for (const [name, fn] of tests) {
     try {

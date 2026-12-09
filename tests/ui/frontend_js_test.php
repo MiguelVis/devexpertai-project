@@ -141,7 +141,7 @@ return [
         assert_true((int) $m[1] >= 60, 'status history harness ran only ' . $m[1] . ' assertions.');
     },
 
-    'work-order-detail.js harness passes (parseId/parse/view tables, every field in order, history, states, retry, text only)' => function () use ($node): void {
+    'work-order-detail.js harness passes: dialog (parse/view tables, every field in order, history, states, retry, focus, one dialog at a time, text only)' => function () use ($node): void {
         $run = frontend_run([$node, APP_ROOT . '/tests/fixtures/ui/work_order_detail_harness.js', APP_ROOT . '/public']);
         $out = trim($run['stdout']);
         $detail = str_replace(["\r", "\n"], ' ', substr($out . ' ' . $run['stderr'], 0, 500));
