@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `ai-evaluation-set` (accepted 2026-12-07, PR #66 merged; live runs: anthropic 92.5%, devexpert 97.5%, 0 invalid IDs, all targets met; reports in `docs/evaluation/`). Merged before it: `ui-ai-prefill` (PR #63; browser + live-LLM check reported OK by the user under `php -S` and XAMPP) and everything before; `feature_list.json` is the authoritative list.
-- Current next ready feature: `ui-work-order-detail` (`ui-edit-work-order` is blocked by it). Re-derive from `feature_list.json`.
+- Last accepted feature: `ui-work-order-detail` (accepted 2026-12-09, PR #68 merged; detail and status history as dialogs over the list, Ver / Histórico row tooltips; browser checks under `php -S` and XAMPP reported OK by the user). Merged before it: `ai-evaluation-set` (PR #66; anthropic 92.5%, devexpert 97.5%, 0 invalid IDs, reports in `docs/evaluation/`), `ui-ai-prefill` (PR #63; browser + live-LLM check reported OK by the user under `php -S` and XAMPP) and everything before; `feature_list.json` is the authoritative list.
+- Current next ready feature: `ui-edit-work-order`, the last unfinished feature (Editar as a row icon in the list, user decision 2026-12-09). Re-derive from `feature_list.json`.
 - Current blocker: none
-- Last verified at: 2026-12-07 (`./init.sh` exit 0 on `feature/ai-evaluation-set` @ 280de22, 480 tests, 0 failures; merged `poc-mvp` @ 784acf5 has the identical tree).
+- Last verified at: 2026-12-09 (`./init.sh` exit 0 on `feature/ui-work-order-detail` @ c611182, 487 tests, 0 failures; merged `poc-mvp` @ dafd1b3 has the same tree as 50f7542, which only adds the browser-check record).
 
 ## Session Log
 
@@ -810,3 +810,4 @@
 - Status: `passing`, ready for independent validation.
 - Validator 2026-12-09 (change): **accept**. Status set to `accepted` (commit c611182). Note: the validator ran `./init.sh` after the re-seed, which wiped the technicians; re-seeded by the orchestrator.
 - Browser check under `php -S` on 8126 (user, 2026-12-09): reported as working (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP after merge.
+- XAMPP check after merge (user, 2026-12-09): reported OK.
