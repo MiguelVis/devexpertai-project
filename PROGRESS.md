@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `ui-work-order-detail` (accepted 2026-12-09, PR #68 merged; detail and status history as dialogs over the list, Ver / Histórico row tooltips; browser checks under `php -S` and XAMPP reported OK by the user). Merged before it: `ai-evaluation-set` (PR #66; anthropic 92.5%, devexpert 97.5%, 0 invalid IDs, reports in `docs/evaluation/`), `ui-ai-prefill` (PR #63; browser + live-LLM check reported OK by the user under `php -S` and XAMPP) and everything before; `feature_list.json` is the authoritative list.
-- Current next ready feature: `ui-edit-work-order`, the last unfinished feature (Editar as a row icon in the list, user decision 2026-12-09). Re-derive from `feature_list.json`.
+- Last accepted feature: `ui-edit-work-order` (accepted 2026-12-09, PR #70 merged; Editar row icon for open orders, edit form with only valid next statuses; additive API fields `status.is_closed` and `lifecycle`, MCP tools unchanged; browser checks under `php -S` and XAMPP reported OK by the user). Merged before it: `ui-work-order-detail` (PR #68), `ai-evaluation-set` (PR #66), `ui-ai-prefill` (PR #63) and everything before; `feature_list.json` is the authoritative list.
+- Current next ready feature: none. All 34 features in `feature_list.json` are `accepted`: the MVP feature list is complete (2026-12-09). New work needs new entries in `feature_list.json`.
 - Current blocker: none
-- Last verified at: 2026-12-09 (`./init.sh` exit 0 on `feature/ui-work-order-detail` @ c611182, 487 tests, 0 failures; merged `poc-mvp` @ dafd1b3 has the same tree as 50f7542, which only adds the browser-check record).
+- Last verified at: 2026-12-09 (`./init.sh` exit 0 on `feature/ui-edit-work-order` @ a6cb909, 502 tests, 0 failures; merged `poc-mvp` @ 4399cc4 has the same tree as 1c9dc23, which only adds the browser-check record).
 
 ## Session Log
 
@@ -825,3 +825,7 @@
 - Status: `passing` (self-verified), ready for independent validation; manual check pending.
 - Validator 2026-12-09: **accept**. Status set to `accepted` (commit a6cb909). Orchestrator re-check: `./init.sh` 502 tests, 0 failures; six node harnesses OK; MCP/tools/WorkOrderCatalog unchanged; secret scan 0 hits.
 - Browser check under `php -S` on 8130 (user, 2026-12-09): reported as working (no per-step results); evidence in `feature_list.json`. Remaining: the same under XAMPP after merge.
+
+### XAMPP checks (user, 2026-12-09)
+
+- The user reported the XAMPP `/devexpertai/` checks as OK for every UI feature still pending one: `ui-app-shell`, `ui-dashboard`, `ui-work-order-list`, `ui-create-work-order-manual`, `ui-logout`, `ui-edit-work-order` (no per-step results; recorded in each `feature_list.json` entry). `ui-login`, `ui-ai-prefill` and `ui-work-order-detail` already had theirs.
