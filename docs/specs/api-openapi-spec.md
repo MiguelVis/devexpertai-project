@@ -82,7 +82,7 @@ Then every difference is either fixed in `openapi.json` (the description was wro
 
 ### Servers, tags, security
 
-- `servers`: `{"url":"/api","description":"php -S 127.0.0.1:8080 -t public"}` and `{"url":"/devexpertai/api","description":"XAMPP Alias"}`. Path keys are `/login`, `/get-locations`, ... (relative to the API base).
+- `servers`: `http://127.0.0.1:8080/api` (PHP built-in server) and `http://localhost/devexpertai/api` (XAMPP Apache Alias), absolute URLs. Path keys are `/login`, `/get-locations`, ... (relative to the API base). *Change 2026-12-12 (user decision, after acceptance): the servers were relative (`/api`, `/devexpertai/api`); a relative server URL resolves against the location of the document, which is not served, so tools opening the file from disk could not send requests. A test now pins the two absolute URLs.*
 - `tags`: `auth` (login, logout), `catalogs` (locations, location types, typologies L1-L3, users, priorities), `work-orders` (create, list, detail, summary, update), `ai-prefill` (get-work-order-inference). One tag per operation.
 - `components.securitySchemes.bearerAuth`: `{"type":"http","scheme":"bearer","bearerFormat":"opaque token, 64 lowercase hex characters"}`. Top-level `security: [{"bearerAuth":[]}]` is **not** used; each operation states its own `security` (explicit, so the test and readers see it per operation): `[{"bearerAuth":[]}]`, and `[]` on `/login`.
 

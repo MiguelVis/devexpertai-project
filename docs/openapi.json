@@ -7,12 +7,12 @@
   },
   "servers": [
     {
-      "url": "/api",
-      "description": "php -S 127.0.0.1:8080 -t public"
+      "url": "http://127.0.0.1:8080/api",
+      "description": "PHP built-in server: php -S 127.0.0.1:8080 -t public"
     },
     {
-      "url": "/devexpertai/api",
-      "description": "XAMPP Alias"
+      "url": "http://localhost/devexpertai/api",
+      "description": "XAMPP Apache, /devexpertai Alias (config/apache.conf.example)"
     }
   ],
   "tags": [

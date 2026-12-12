@@ -203,6 +203,13 @@ return [
         assert_true(is_string($doc['openapi'] ?? null) && preg_match('/^3\.1\.\d+$/', $doc['openapi']) === 1, 'openapi version.');
     },
 
+    'servers are the two serving modes, as absolute URLs' => function (): void {
+        // Absolute so tools that open the file from disk can send requests (a relative server URL
+        // resolves against the document's own location, and the document is not served).
+        $urls = array_map(static fn ($s): string => (string) ($s['url'] ?? ''), openapi_load()['servers'] ?? []);
+        assert_same(['http://127.0.0.1:8080/api', 'http://localhost/devexpertai/api'], $urls, 'servers.');
+    },
+
     'openapi.json uses type arrays, never nullable' => function (): void {
         assert_true(!openapi_has_key(openapi_load(), 'nullable'), 'The key "nullable" must not appear.');
     },

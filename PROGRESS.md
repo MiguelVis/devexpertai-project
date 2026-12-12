@@ -839,3 +839,5 @@
 - Mismatch recorded (user to decide): `get-work-orders` / `get-work-order` return `status.is_closed` and `lifecycle` (from `ui-edit-work-order`), which the `api-*.md` specs do not list; the description follows the specs. No other spec-vs-code difference found.
 - Not done on purpose: the follow-up skill that updates `openapi.json`; no response-shape test against live handlers; the OpenAPI version was not re-checked online.
 - Status: `passing` (self-verified), ready for independent validation. Nothing committed or pushed.
+- Accepted by the independent validator (2026-12-12, first pass), commit `b4f4b39`.
+- Change after acceptance (user decision 2026-12-12): the two `servers` are absolute URLs (`http://127.0.0.1:8080/api`, `http://localhost/devexpertai/api`); relative ones resolved against the document's location, and the file is not served. A new test pins them (negative check: a relative URL fails it). `./init.sh`: 144 files, 513 tests, 0 failures, gate passed.
