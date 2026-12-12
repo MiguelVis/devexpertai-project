@@ -32,6 +32,7 @@ Stack: PHP 8 (no framework), MariaDB, HTML, W3.CSS and plain JavaScript, running
 - [Technical discovery](docs/technical-discovery.md): technical choices and their reasons.
 - [Architecture decision records](docs/adr/): the PHP backend runs the agent loop (0001); read-only tools shared with MCP (0002).
 - [Feature specs](docs/specs/): one implementation spec per feature.
+- [OpenAPI description](docs/openapi.json): the JSON API (derived from the endpoint specs; not served).
 
 **AI Prefill quality**
 

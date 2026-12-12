@@ -904,7 +904,7 @@
       "api-update-work-order",
       "api-work-order-inference"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: the paths in docs/openapi.json are exactly the route keys of src/Api/routes.php (none missing, none extra)",
       "Test: every operation is POST only; every operation except /login declares the bearer security scheme and documents 401 UNAUTHENTICATED; /login declares no security",
@@ -912,6 +912,14 @@
       "Test: the file is valid JSON, declares openapi 3.1.x, and every $ref resolves inside the document",
       "Review: each operation (request body, success response, error codes and statuses) matches its docs/specs/api-*.md contract",
       "No new dependency: JSON only (no YAML), no Composer or npm packages, no external linter in the gate"
+    ],
+    "evidence": [
+      "./init.sh (run plainly): Syntax check 144 files, 0 errors; 512 tests, 0 failures; == Gate passed ==; 0 FAIL and 0 SKIP lines (db hm_api_openapi_spec). php tests/run.php openapi: 10 tests, 0 failures, no SKIP.",
+      "docs/openapi.json: OpenAPI 3.1.2 (latest 3.1 patch known to the planner; not re-checked online, no network lookup), 15 paths = the 15 routes.php keys, one post each, bearer on all but /login (security []), 401 on every path (login: INVALID_CREDENTIALS), one shared Error schema on every 4xx/5xx, all $refs resolve, no nullable, LF, 2-space, trailing newline. Examples use the token 0123456789abcdef x4 and the password example-password only.",
+      "Negative checks on the real file (scratchpad backup, restored byte-identical with cmp, git status shows only intended files): (1) /get-users path removed: 'paths equal the route keys' FAILs naming 'missing from docs/openapi.json: get-users'; (2) /get-priorities 500 changed to an inline schema: shape test FAILs '/get-priorities 500: schema must be {\"$ref\":\"#/components/schemas/Error\"}'; (3) a $ref pointed at a missing component: refs test FAILs 'unresolved $ref #/components/schemas/Missing at #/paths//get-priorities/post/responses/200/...'. Permanent in-file negatives (fake route key zz-new-route, path removed from a document copy, GET added, security removed, login with security, inline 4xx schema, broken and non-local $ref) all pass. src/Api/routes.php never edited.",
+      "Spec review: each docs/specs/api-*.md Contract compared with its operation and with the handler/route (LoginHandler, CreateWorkOrderHandler, UpdateWorkOrderHandler, WorkOrderLifecycle, WorkOrderInferenceHandler, BodyField, ApiError, routes.php) and the error codes asserted in tests/api. One mismatch recorded in docs/risks-and-open-questions.md (the Known Mismatch: status.is_closed and lifecycle returned by get-work-orders / get-work-order, not in the api specs; description follows the specs). No other difference found.",
+      "Docs updated (CRLF kept): ARCHITECTURE.md (layout line, API bullet, Verification bullet), README.md link, CONSTRAINTS.md one rule, docs/risks-and-open-questions.md. Nothing under public/, src/, db/, other specs or tests changed; no dependency, no viewer, no served copy, no follow-up skill. No config/config.php content read or printed; no live LLM call; no dev server started.",
+      "Independent validator acceptance 2026-12-12: accept. ./init.sh re-run plainly: 144 files 0 syntax errors, 512 tests 0 failures, gate passed; openapi suite 10/0. Own negative check on the real file (path removed + inline 500 schema) failed 4 tests naming the key and path, file restored byte-identical. All 14 api-*.md specs plus router and token-guard compared with their operations: only difference is status.is_closed / lifecycle, already recorded in the risks doc (file:line verified). Scope clean (nothing under public/, src/, db/)."
     ],
     "notes": "User decisions 2026-12-12: the endpoint specs in docs/specs/api-*.md are authoritative and docs/openapi.json is derived from them; where a spec and the code disagree, the mismatch is recorded in docs/risks-and-open-questions.md for the user to decide, never resolved silently in the description. The file is documentation only: not served under public/, no viewer (Swagger UI would be a dependency). No response-shape test against live responses (not needed). Docs: ARCHITECTURE.md (API section), README.md link. Planned follow-up, not part of this feature: a project skill in .agents/skills to update openapi.json after an API spec changes. Appended at the end of the list so existing feature indexes and dev-server ports do not shift (index 34, port 8134)."
   }
