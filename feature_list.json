@@ -882,5 +882,37 @@
       "Independent validation 2026-12-07: accept. ./init.sh re-run: 412 tests, 0 failures, gate passed, no SKIP; priority_catalog 12 tests, 0 failures. Diff reviewed against spec; negative checks and 8133 smoke taken from implementer evidence."
     ],
     "notes": "User decision 2026-12-07: the manual form takes priority options and names from an endpoint, not a fixed map. Same pattern as get-location-types. No MCP tool in this feature (priorities already appear as {code, name} in work-order tool results). Appended at the end of the list so existing feature indexes and dev-server ports do not shift."
+  },
+  {
+    "id": "api-openapi-spec",
+    "area": "api",
+    "title": "OpenAPI description of the JSON API",
+    "user_visible_behavior": "docs/openapi.json describes every endpoint of the JSON API in OpenAPI 3.1, derived from the endpoint specs in docs/specs/api-*.md: one POST operation per route in src/Api/routes.php, with its request body, its success response and its error responses using the shared error envelope, and Bearer token security on every endpoint except login. A test run by ./init.sh fails when a route is added, removed or renamed without updating the description.",
+    "depends_on": [
+      "api-post-json-router",
+      "api-token-guard",
+      "api-login",
+      "api-logout",
+      "api-location-catalog",
+      "api-typology-catalog",
+      "api-get-users",
+      "api-get-priorities",
+      "api-create-work-order",
+      "api-get-work-orders",
+      "api-get-work-order",
+      "api-get-work-orders-summary",
+      "api-update-work-order",
+      "api-work-order-inference"
+    ],
+    "status": "not_started",
+    "verification": [
+      "Test: the paths in docs/openapi.json are exactly the route keys of src/Api/routes.php (none missing, none extra)",
+      "Test: every operation is POST only; every operation except /login declares the bearer security scheme and documents 401 UNAUTHENTICATED; /login declares no security",
+      "Test: every error response references the one shared error schema ({error: {code, message, fields?}})",
+      "Test: the file is valid JSON, declares openapi 3.1.x, and every $ref resolves inside the document",
+      "Review: each operation (request body, success response, error codes and statuses) matches its docs/specs/api-*.md contract",
+      "No new dependency: JSON only (no YAML), no Composer or npm packages, no external linter in the gate"
+    ],
+    "notes": "User decisions 2026-12-12: the endpoint specs in docs/specs/api-*.md are authoritative and docs/openapi.json is derived from them; where a spec and the code disagree, the mismatch is recorded in docs/risks-and-open-questions.md for the user to decide, never resolved silently in the description. The file is documentation only: not served under public/, no viewer (Swagger UI would be a dependency). No response-shape test against live responses (not needed). Docs: ARCHITECTURE.md (API section), README.md link. Planned follow-up, not part of this feature: a project skill in .agents/skills to update openapi.json after an API spec changes. Appended at the end of the list so existing feature indexes and dev-server ports do not shift (index 34, port 8134)."
   }
 ]
