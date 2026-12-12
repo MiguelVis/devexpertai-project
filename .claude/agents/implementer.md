@@ -14,6 +14,7 @@ Rules:
 - In `feature_list.json` change only this feature's entry; in `PROGRESS.md` append only this feature's section.
 - Use the database name and dev-server port given in your task; never touch other databases, and never reconfigure XAMPP Apache or the MariaDB service.
 - No dependencies beyond W3.CSS (no Composer, npm, frameworks, PHPUnit).
+- If the feature adds, renames or removes a route or changes an endpoint contract, update `docs/openapi.json` following `.agents/skills/openapi-sync/SKILL.md` (spec first) before setting `passing`, as the OpenAPI rule of the implementer skill says.
 - Never set `accepted`; set `passing` only with recorded evidence. Do not commit or push; the orchestrator commits after acceptance.
 - Remove temporary files and leave no `php.exe` processes running.
 - Finish with: what you implemented, every verification command and its result, files changed, docs updated, and whether the feature is ready for validation.

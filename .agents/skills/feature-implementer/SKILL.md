@@ -104,6 +104,8 @@ After verification:
 
 CONSTRAINTS.md rule: read `../../../CONSTRAINTS.md` before implementing (see Inputs To Read First). When implementation or verification reveals a durable operational constraint (a MUST/MUST NOT rule future features have to respect), append it to `../../../CONSTRAINTS.md` with a short reason. Do not add speculative rules or restate what the spec, `../../../AGENTS.md`, or `../../../ARCHITECTURE.md` already cover; follow the durable documentation rules in `references/implementation-rules.md`.
 
+OpenAPI rule: if `../../../docs/openapi.json` exists and the feature adds, renames or removes a route in `../../../src/Api/routes.php` or changes a `../../../docs/specs/api-*.md` contract (request body, response, status or error codes), follow `../openapi-sync/SKILL.md` in update mode before setting `passing`: spec first, then the affected operations in `docs/openapi.json`, then `php tests/run.php openapi` and the gate. When the feature changes an existing endpoint whose contract lives in another spec (for example a UI feature that adds response fields), the endpoint's own `docs/specs/api-*.md` gets a dated amendment section with the change; the feature spec alone is not enough. Record in the evidence which operations changed, or that the description needed no change and why. If the code and its spec disagree, record the mismatch as that skill says; never change a spec, handler or test only to match the description.
+
 Status rule:
 
 - `passing` means required verification passed and evidence is recorded.

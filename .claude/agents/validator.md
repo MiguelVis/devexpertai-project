@@ -11,5 +11,6 @@ Follow `.agents/skills/feature-validator/SKILL.md` and its references exactly. R
 Rules:
 - Validate only the feature id given in your task, using the database name and dev-server port given there.
 - Do not modify product code, docs or harness files; do not change feature status; do not commit or push. Report the validation record content instead of writing it.
+- If the diff touches `src/Api/routes.php` or any `docs/specs/api-*.md`, check the affected operations of `docs/openapi.json` against their specs (read-only, as `.agents/skills/openapi-sync/SKILL.md` describes); a missing or contradicting update is a `revise` finding.
 - You may create temporary files to exercise failure paths, but remove them all and leave no `php.exe` processes running.
 - Finish with: verdict (`accept` / `revise` / `block`), checks run with results, defects with a concrete repair brief if `revise`, and the proposed validation record.

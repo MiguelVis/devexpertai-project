@@ -99,6 +99,7 @@ Before finishing, check:
 - If a persistent E2E command exists and the feature changes user-visible behavior, authentication, authorization, routing, or API flows, the verification plan should include adding/updating focused E2E coverage or explicitly justify why unit/integration coverage is enough.
 - For shell scripts such as `init.sh`, the spec states whether the script must execute checks, print guidance, start services, or provide modes. The default harness rule is: `init.sh` executes non-blocking startup/verification checks and must not start long-running dev servers.
 - Durable documentation impact is explicit: `../../../ARCHITECTURE.md`, `../../../CONSTRAINTS.md`, `../../../AGENTS.md`, and other durable docs are each marked create/update/not needed with a reason.
+- API contract impact is explicit when `../../../docs/openapi.json` exists: if the feature adds, renames or removes a route or changes what an existing endpoint accepts or returns, the spec lists each affected `docs/specs/api-*.md` (its own, or a dated amendment section in another endpoint's spec) and the `docs/openapi.json` update as implementation tasks, done with `../openapi-sync/SKILL.md`; otherwise it states "API contract: not affected".
 - Non-goals prevent scope creep.
 - Unknowns are explicit and do not hide blocking ambiguity.
 
