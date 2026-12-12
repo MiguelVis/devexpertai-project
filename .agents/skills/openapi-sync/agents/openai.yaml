@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenAPI Sync"
+  short_description: "Update docs/openapi.json from the API specs."
+  default_prompt: "Use $openapi-sync to update docs/openapi.json after the API change."

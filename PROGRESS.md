@@ -829,3 +829,18 @@
 ### XAMPP checks (user, 2026-12-09)
 
 - The user reported the XAMPP `/devexpertai/` checks as OK for every UI feature still pending one: `ui-app-shell`, `ui-dashboard`, `ui-work-order-list`, `ui-create-work-order-manual`, `ui-logout`, `ui-edit-work-order` (no per-step results; recorded in each `feature_list.json` entry). `ui-login`, `ui-ai-prefill` and `ui-work-order-detail` already had theirs.
+
+### api-openapi-spec (implementer, 2026-12-12)
+
+- Spec: `docs/specs/api-openapi-spec.md`; branch `feature/api-openapi-spec`, database `hm_api_openapi_spec`.
+- Done: `docs/openapi.json` (OpenAPI 3.1.2, 15 POST operations = the `src/Api/routes.php` keys, shared `Error` schema, bearer security except `login`, documentation only and not served) and `tests/api/openapi_test.php` (10 connection-free tests, auto-discovered; path sync with named drift messages, one `post` per path, security, 401, shared `Error` schema on every 4xx/5xx, `$ref` resolution, no `nullable`).
+- Docs: `ARCHITECTURE.md` (layout, API bullet, Verification bullet), `README.md` link, `CONSTRAINTS.md` rule (update `docs/openapi.json` with any API change), `docs/risks-and-open-questions.md` (one mismatch).
+- Verified: `./init.sh` Syntax check 144 files, 512 tests, 0 failures, gate passed, no SKIP; `php tests/run.php openapi` 10 tests, 0 failures. Negative checks on the real file (path removed, inline 4xx schema, missing `$ref` target) each failed the right test and were restored byte-identical.
+- Mismatch recorded (user to decide): `get-work-orders` / `get-work-order` return `status.is_closed` and `lifecycle` (from `ui-edit-work-order`), which the `api-*.md` specs do not list; the description follows the specs. No other spec-vs-code difference found.
+- Not done on purpose: the follow-up skill that updates `openapi.json`; no response-shape test against live handlers; the OpenAPI version was not re-checked online.
+- Status: `passing` (self-verified), ready for independent validation. Nothing committed or pushed.
+- Accepted by the independent validator (2026-12-12, first pass), commit `b4f4b39`.
+- Change after acceptance (user decision 2026-12-12): the two `servers` are absolute URLs (`http://127.0.0.1:8080/api`, `http://localhost/devexpertai/api`); relative ones resolved against the document's location, and the file is not served. A new test pins them (negative check: a relative URL fails it). `./init.sh`: 144 files, 513 tests, 0 failures, gate passed.
+- Mismatch resolved (user decision 2026-12-12: amend the specs): `api-get-work-orders.md` and `api-get-work-order.md` now document `status.is_closed` and `lifecycle` in a dated "Contract amendment" section, `api-update-work-order.md` clarifies its response is the plain detail, and `docs/openapi.json` was regenerated from them (`WorkOrderListItem`, `WorkOrderView`, `Lifecycle`). Risk entry marked resolved. `./init.sh`: 513 tests, 0 failures.
+- Follow-up skill built (user decision 2026-12-12): `.agents/skills/openapi-sync/` updates `docs/openapi.json` from the specs after an API change, or audits the whole file; `scripts/openapi_format.php` keeps the canonical format (`--check` verified on the real file and on a mangled copy). `CONSTRAINTS.md` and `ARCHITECTURE.md` point to it.
+- Independent re-validation over the whole branch (2026-12-12, c286094..e7c4430): **accept**. The post-acceptance commits (servers, spec amendments, openapi-sync skill, notes) match the code and the decisions; `./init.sh` 513 tests, 0 failures. Note: `openapi_format.php` would turn an empty JSON object `{}` into `[]` (none in the file today).
