@@ -53,7 +53,7 @@ Presence is `array_key_exists`, so `assignee_user_id: null` (unassign) differs f
 
 **Priority rule:** an explicit `priority` is stored as given (override). If `level3_typology_id` is present and **differs from the stored L3** and `priority` is absent, the priority becomes the new L3's default (domain rule "prefilled whenever the L3 is chosen or changed"; read from the database). Otherwise an absent `priority` keeps the stored one.
 
-**Success** 200 `{"work_order": <detail>}` where `<detail>` is exactly what `get-work-order` returns for that id (`WorkOrderCatalog::workOrder($id)` called after the commit on the same connection; a `null` there is a `RuntimeException` → 500). Includes the new `status_history`.
+**Success** 200 `{"work_order": <detail>}` where `<detail>` is exactly what `get-work-order` returns for that id (`WorkOrderCatalog::workOrder($id)` called after the commit on the same connection; a `null` there is a `RuntimeException` → 500). Includes the new `status_history`. *Clarification 2026-12-12: since `ui-edit-work-order` (2026-12-09), `get-work-order` also returns `status.is_closed` and `lifecycle` (see the amendment in `docs/specs/api-get-work-order.md`); this response does not. It is the `WorkOrderCatalog::workOrder()` detail, i.e. the `get-work-order` contract without that amendment, as decided in `docs/specs/ui-edit-work-order.md` D1 (the hints are a UI concern added only by the two read routes; the UI uses only the `id` of this response and reloads the list).*
 
 **Errors** (Spanish, UI-safe, only via `ApiError`):
 

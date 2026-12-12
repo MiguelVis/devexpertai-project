@@ -56,6 +56,10 @@ so I can pick what to look at next, and MCP clients can later query the same dat
 - **Errors**: Router 405 / 404 / 400, then 401. A config or DB failure is the Router's 500 `INTERNAL_ERROR` with its one log line. No 422 and no new error codes.
 - **Headers/encoding**: the standard three headers; non-ASCII not escaped (`Habitación`, `Sebastián`).
 
+### Contract amendment: `status.is_closed` (feature `ui-edit-work-order`, 2026-12-09; recorded here 2026-12-12)
+
+Additive, and it supersedes the item's `status` shape above. Each item's `status` is `{code, name, is_closed}`: `is_closed` is a JSON boolean from `statuses.is_closed`, added after `name` (`true` for `SOLVED` and `CANCELLED`). It is added by `App\WorkOrder\WorkOrderEditHints::forList()` in the route, not by `WorkOrderCatalog`, so the MCP `list_work_orders` tool and `create-work-order` keep `{code, name}`. The UI uses it to show "Editar" only on open rows. Design and tests: `docs/specs/ui-edit-work-order.md` (D1, D2), `tests/api/work_order_edit_hints_test.php`.
+
 ## Acceptance Scenarios
 
 ### Scenario 1: created orders appear newest first with resolved names (feature verification)

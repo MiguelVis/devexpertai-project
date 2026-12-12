@@ -60,6 +60,20 @@ so I can understand its state before acting on it, and MCP clients can later rea
 - **Check order**: Router 405 / 404 / 400 `INVALID_JSON` → 401 → 422 `VALIDATION_ERROR` (id) → query → 404 or 200. A config or DB failure → Router 500 `INTERNAL_ERROR` with its one log line.
 - **Never** in the response: `username`, `password_hash`, any token or token hash, or AI Prefill log data. Every response has the standard three headers, and non-ASCII characters are not escaped.
 
+### Contract amendment: `status.is_closed` and `lifecycle` (feature `ui-edit-work-order`, 2026-12-09; recorded here 2026-12-12)
+
+Additive, and it supersedes the `<detail>` shape above. Both are added by `App\WorkOrder\WorkOrderEditHints::forDetail()` in the route, not by `WorkOrderCatalog`, so the MCP `get_work_order` tool and the `update-work-order` response keep the shape above.
+
+- The order's `status` is `{code, name, is_closed}` (`is_closed` a JSON boolean from `statuses.is_closed`, after `name`). The `status` of each `status_history` entry stays `{code, name}`.
+- A final key **`lifecycle`**, after `status_history`: `null` when the order is closed, otherwise
+  ```json
+  {"statuses":[{"code":"ASSIGNED","name":"Asignado","assignee":"required"},{"code":"PENDING","name":"Pendiente","assignee":"forbidden"},{"code":"SOLVING","name":"En resolución","assignee":"required"},{"code":"CANCELLED","name":"Cancelado","assignee":"any"}],
+   "implicit":{"assign":null,"unassign":"PENDING"}}
+  ```
+  (the example is an `ASSIGNED` order). `statuses` = the current status first, then every status the lifecycle allows from it, in `statuses.sort_order`; `name` from the `statuses` table; `assignee` is that status's assignee rule: `"required"` (ASSIGNED, SOLVING, SOLVED), `"forbidden"` (PENDING) or `"any"` (CANCELLED). `implicit.assign` / `implicit.unassign` = the status the server derives when an assignee is set / removed and no status is sent (`PENDING` → `ASSIGNED`, `ASSIGNED` → `PENDING`), otherwise `null`. Everything is computed by `WorkOrderLifecycle` (the only copy of the rules) and the `statuses` table.
+
+Design and tests: `docs/specs/ui-edit-work-order.md` (D1, D2), `tests/api/work_order_edit_hints_test.php`.
+
 ## Acceptance Scenarios
 
 ### Scenario 1: full detail and history for created orders (feature verification)

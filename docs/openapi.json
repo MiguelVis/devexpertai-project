@@ -752,7 +752,7 @@
         ],
         "operationId": "get-work-orders",
         "summary": "List the work orders",
-        "description": "Every work order, newest first (`created_at` descending, then id descending). `assignee` is null when unassigned. `description` is verbatim. Never contains credentials, tokens or AI Prefill log data. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "description": "Every work order, newest first (`created_at` descending, then id descending). `status` also carries `is_closed` (true for closed orders). `assignee` is null when unassigned. `description` is verbatim. Never contains credentials, tokens or AI Prefill log data. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
         "security": [
           {
             "bearerAuth": []
@@ -772,7 +772,7 @@
                     "work_orders": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/WorkOrderItem"
+                        "$ref": "#/components/schemas/WorkOrderListItem"
                       }
                     }
                   }
@@ -784,7 +784,8 @@
                       "created_at": "2026-12-04T09:15:02Z",
                       "status": {
                         "code": "ASSIGNED",
-                        "name": "Asignado"
+                        "name": "Asignado",
+                        "is_closed": false
                       },
                       "priority": {
                         "code": "HIGH",
@@ -1021,7 +1022,7 @@
         ],
         "operationId": "get-work-order",
         "summary": "Get one work order with its status history",
-        "description": "The work order with the same keys as a `get-work-orders` item plus `status_history` (oldest first). `id` must be a JSON integer >= 1 (422 before any connection otherwise). A well-formed id with no row is a 404 `WORK_ORDER_NOT_FOUND` (distinct from the router's `NOT_FOUND`). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
+        "description": "The work order with the same keys as a `get-work-orders` item (so `status` carries `is_closed`) plus `status_history` (oldest first; its statuses are `{code, name}`) and a final `lifecycle`: `null` when the order is closed, otherwise the statuses it may move to with their assignee rules and the implicit transitions. `id` must be a JSON integer >= 1 (422 before any connection otherwise). A well-formed id with no row is a 404 `WORK_ORDER_NOT_FOUND` (distinct from the router's `NOT_FOUND`). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
         "requestBody": {
           "required": true,
           "description": "The work order id. Other keys are ignored.",
@@ -1053,7 +1054,7 @@
                   ],
                   "properties": {
                     "work_order": {
-                      "$ref": "#/components/schemas/WorkOrderDetail"
+                      "$ref": "#/components/schemas/WorkOrderView"
                     }
                   }
                 },
@@ -1063,7 +1064,8 @@
                     "created_at": "2026-12-04T09:15:02Z",
                     "status": {
                       "code": "ASSIGNED",
-                      "name": "Asignado"
+                      "name": "Asignado",
+                      "is_closed": false
                     },
                     "priority": {
                       "code": "HIGH",
@@ -1113,7 +1115,35 @@
                           "last_names": "García Solo"
                         }
                       }
-                    ]
+                    ],
+                    "lifecycle": {
+                      "statuses": [
+                        {
+                          "code": "ASSIGNED",
+                          "name": "Asignado",
+                          "assignee": "required"
+                        },
+                        {
+                          "code": "PENDING",
+                          "name": "Pendiente",
+                          "assignee": "forbidden"
+                        },
+                        {
+                          "code": "SOLVING",
+                          "name": "En resolución",
+                          "assignee": "required"
+                        },
+                        {
+                          "code": "CANCELLED",
+                          "name": "Cancelado",
+                          "assignee": "any"
+                        }
+                      ],
+                      "implicit": {
+                        "assign": null,
+                        "unassign": "PENDING"
+                      }
+                    }
                   }
                 }
               }
@@ -1276,7 +1306,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The updated work order, as `get-work-order` returns it.",
+            "description": "The updated work order: the plain detail (`WorkOrderDetail`), i.e. what `get-work-order` returns without `status.is_closed` and `lifecycle`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1671,6 +1701,26 @@
           }
         }
       },
+      "StatusWithClosed": {
+        "description": "A status with its closed flag (get-work-orders items and the get-work-order order).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Status"
+          },
+          {
+            "type": "object",
+            "required": [
+              "is_closed"
+            ],
+            "properties": {
+              "is_closed": {
+                "type": "boolean",
+                "description": "From statuses.is_closed: true for SOLVED and CANCELLED."
+              }
+            }
+          }
+        ]
+      },
       "IdName": {
         "type": "object",
         "required": [
@@ -1879,6 +1929,22 @@
           }
         }
       },
+      "WorkOrderListItem": {
+        "description": "A get-work-orders item: WorkOrderItem with status.is_closed (amendment of docs/specs/api-get-work-orders.md).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkOrderItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/StatusWithClosed"
+              }
+            }
+          }
+        ]
+      },
       "StatusHistoryEntry": {
         "type": "object",
         "required": [
@@ -1915,6 +1981,109 @@
                 "items": {
                   "$ref": "#/components/schemas/StatusHistoryEntry"
                 }
+              }
+            }
+          }
+        ]
+      },
+      "LifecycleStatus": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "assignee"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/StatusCode"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": "string",
+            "enum": [
+              "required",
+              "forbidden",
+              "any"
+            ],
+            "description": "The assignee rule of this status: required (ASSIGNED, SOLVING, SOLVED), forbidden (PENDING), any (CANCELLED)."
+          }
+        }
+      },
+      "Lifecycle": {
+        "type": "object",
+        "description": "Edit hints computed by WorkOrderLifecycle: the statuses the order may move to and the implicit transitions.",
+        "required": [
+          "statuses",
+          "implicit"
+        ],
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "description": "The current status first, then every status the lifecycle allows from it, in statuses.sort_order.",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleStatus"
+            }
+          },
+          "implicit": {
+            "type": "object",
+            "required": [
+              "assign",
+              "unassign"
+            ],
+            "properties": {
+              "assign": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StatusCode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Status derived when an assignee is set and no status is sent (PENDING gives ASSIGNED), else null."
+              },
+              "unassign": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StatusCode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Status derived when the assignee is removed and no status is sent (ASSIGNED gives PENDING), else null."
+              }
+            }
+          }
+        }
+      },
+      "WorkOrderView": {
+        "description": "The get-work-order detail: WorkOrderDetail with status.is_closed and a final lifecycle key (amendment of docs/specs/api-get-work-order.md). update-work-order returns the plain WorkOrderDetail.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkOrderDetail"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lifecycle"
+            ],
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/StatusWithClosed"
+              },
+              "lifecycle": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Lifecycle"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null when the order is closed."
               }
             }
           }
