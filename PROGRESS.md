@@ -7,10 +7,10 @@
 - Standard verification path: `./init.sh` = PHP >= 8 check + `php -l` on all project `.php` files + `php tests/run.php`. Exits non-zero on any failure; starts no long-running process.
 - Serving: `php -S 127.0.0.1:8080 -t public` (dev) or XAMPP Apache at `http://localhost/devexpertai/` (Include configured on this machine).
 - Local config: copy `config/config.example.php` to `config/config.php` (git-ignored); the gate only warns if it is missing.
-- Last accepted feature: `ui-edit-work-order` (accepted 2026-12-09, PR #70 merged; Editar row icon for open orders, edit form with only valid next statuses; additive API fields `status.is_closed` and `lifecycle`, MCP tools unchanged; browser checks under `php -S` and XAMPP reported OK by the user). Merged before it: `ui-work-order-detail` (PR #68), `ai-evaluation-set` (PR #66), `ui-ai-prefill` (PR #63) and everything before; `feature_list.json` is the authoritative list.
-- Current next ready feature: none. All 34 features in `feature_list.json` are `accepted`: the MVP feature list is complete (2026-12-09). New work needs new entries in `feature_list.json`.
+- Last accepted feature: `api-openapi-spec` (accepted 2026-12-12 and re-validated over the whole branch, PR #72 merged): `docs/openapi.json` (OpenAPI 3.1.2, derived from the authoritative `docs/specs/api-*.md`, documentation only, absolute servers), `tests/api/openapi_test.php`, the `status.is_closed` / `lifecycle` contract amendments in the `api-get-work-orders` / `api-get-work-order` specs, and the project skill `.agents/skills/openapi-sync`. Merged before it: `ui-edit-work-order` (PR #70), `ui-work-order-detail` (PR #68), `ai-evaluation-set` (PR #66) and everything before; `feature_list.json` is the authoritative list. Also on `poc-mvp` (2026-12-12, outside the feature list): `README.md`, `docs/install.md`, `docs/evaluation/README.md` and the four diagrams in `docs/`.
+- Current next ready feature: none. All 35 features in `feature_list.json` are `accepted` (2026-12-12). New work needs new entries in `feature_list.json`.
 - Current blocker: none
-- Last verified at: 2026-12-09 (`./init.sh` exit 0 on `feature/ui-edit-work-order` @ a6cb909, 502 tests, 0 failures; merged `poc-mvp` @ 4399cc4 has the same tree as 1c9dc23, which only adds the browser-check record).
+- Last verified at: 2026-12-12 (`./init.sh` exit 0 on `feature/api-openapi-spec` @ 6c719ba, 513 tests, 0 failures; merged `poc-mvp` @ 4288b5c has the same tree as 6c719ba).
 
 ## Session Log
 
