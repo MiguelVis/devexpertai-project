@@ -1,0 +1,2476 @@
+{
+  "openapi": "3.1.2",
+  "info": {
+    "title": "Hotel Maintenance API",
+    "version": "1.0.0",
+    "description": "JSON API of the hotel maintenance work order app. Derived by hand from docs/specs/api-*.md (the specs are authoritative); documentation only, not served.\n\nEvery operation is POST with an optional JSON object body (an empty body is treated as {}; unknown keys are ignored). Every response is a JSON object. Every response carries Content-Type: application/json; charset=utf-8, Cache-Control: no-store and X-Content-Type-Options: nosniff. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint's own rules (422, 404, 409, ...). Every endpoint except login needs Authorization: Bearer <token>.\n\nA request to an unknown endpoint gets 404 NOT_FOUND (\"Endpoint no encontrado.\"); it is not an operation of any path and is documented only here."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080/api",
+      "description": "PHP built-in server: php -S 127.0.0.1:8080 -t public"
+    },
+    {
+      "url": "http://localhost/devexpertai/api",
+      "description": "XAMPP Apache, /devexpertai Alias (config/apache.conf.example)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Login and logout."
+    },
+    {
+      "name": "catalogs",
+      "description": "Read-only reference data."
+    },
+    {
+      "name": "work-orders",
+      "description": "Create, list, read, summarise and edit work orders."
+    },
+    {
+      "name": "ai-prefill",
+      "description": "AI Prefill of a work order from free text."
+    }
+  ],
+  "paths": {
+    "/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "login",
+        "summary": "Log in and get a token",
+        "description": "Public endpoint (no token, the Authorization header is ignored). Validation (422) comes first and opens no database connection. The username is trimmed and matched case-insensitively; the password is used exactly as sent. Unknown user, wrong password and an unusable password hash give the same 401 `INVALID_CREDENTIALS`. Each login adds a token valid for `auth.token_ttl_hours` (default 8) with no refresh; earlier tokens stay valid until they expire.",
+        "requestBody": {
+          "required": true,
+          "description": "Credentials. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "username": "jgarcia",
+                "password": "example-password"
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Token issued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                },
+                "example": {
+                  "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                  "expires_at": "2026-12-04T17:15:02Z",
+                  "user": {
+                    "id": 1,
+                    "first_name": "Juan",
+                    "last_names": "García Solo"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Unknown username, wrong password or unusable hash (identical body).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid": {
+                    "summary": "Bad credentials",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_CREDENTIALS",
+                        "message": "Usuario o contraseña incorrectos."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "422": {
+            "description": "`username` missing, not a string or blank after trim; `password` missing, not a string or empty. `fields` holds only the failing keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Validation error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "username": "El usuario es obligatorio.",
+                          "password": "La contraseña es obligatoria."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-location-types": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-location-types",
+        "summary": "List the location types",
+        "description": "Every location type, ordered by id ascending. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The location types (an empty table gives an empty list).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "location_types"
+                  ],
+                  "properties": {
+                    "location_types": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocationType"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "location_types": [
+                    {
+                      "id": 1,
+                      "name": "Habitación"
+                    },
+                    {
+                      "id": 2,
+                      "name": "Zona común"
+                    },
+                    {
+                      "id": 3,
+                      "name": "Establecimiento"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-locations": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-locations",
+        "summary": "List the locations",
+        "description": "Every location with its type, ordered by id ascending (seed: rooms, common areas, then the establishment). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The locations (an empty table gives an empty list).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "locations"
+                  ],
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Location"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "locations": [
+                    {
+                      "id": 34,
+                      "name": "214",
+                      "location_type": {
+                        "id": 1,
+                        "name": "Habitación"
+                      }
+                    },
+                    {
+                      "id": 67,
+                      "name": "Demo Hotel",
+                      "location_type": {
+                        "id": 3,
+                        "name": "Establecimiento"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-level-1-typologies": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-level-1-typologies",
+        "summary": "List the level 1 typologies",
+        "description": "Every level 1 typology, ordered by id ascending. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The level 1 typologies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "level1_typologies"
+                  ],
+                  "properties": {
+                    "level1_typologies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Level1Typology"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "level1_typologies": [
+                    {
+                      "id": 1,
+                      "name": "Avería"
+                    },
+                    {
+                      "id": 2,
+                      "name": "Preventivo"
+                    },
+                    {
+                      "id": 3,
+                      "name": "Petición"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-level-2-typologies": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-level-2-typologies",
+        "summary": "List the level 2 typologies of a level 1 typology",
+        "description": "Children of the given level 1 typology, ordered by id ascending. `level1_typology_id` must be a JSON integer >= 1 (strings, floats, booleans, null, 0 and negatives are a 422, checked before any connection). A well-formed id with no children, or an unknown parent, gives an empty list (200). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
+        "requestBody": {
+          "required": true,
+          "description": "The parent id. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Level1TypologyIdRequest"
+              },
+              "example": {
+                "level1_typology_id": 2
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The children (possibly empty).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "level2_typologies"
+                  ],
+                  "properties": {
+                    "level2_typologies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Level2Typology"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "level2_typologies": [
+                    {
+                      "id": 6,
+                      "name": "Habitación",
+                      "level1_typology_id": 2
+                    },
+                    {
+                      "id": 7,
+                      "name": "Piscina",
+                      "level1_typology_id": 2
+                    },
+                    {
+                      "id": 8,
+                      "name": "Cocina",
+                      "level1_typology_id": 2
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "422": {
+            "description": "`level1_typology_id` missing or not an integer >= 1.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Validation error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "level1_typology_id": "Indica una tipología 1 válida."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-level-3-typologies": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-level-3-typologies",
+        "summary": "List the level 3 typologies of a level 2 typology",
+        "description": "Children of the given level 2 typology, ordered by id ascending, each with its `default_priority` (`code` is what clients compare and send back; the priority id is never returned). `level2_typology_id` follows the same rule as `get-level-2-typologies` (422 for a malformed id, an empty list for an unknown parent). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
+        "requestBody": {
+          "required": true,
+          "description": "The parent id. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Level2TypologyIdRequest"
+              },
+              "example": {
+                "level2_typology_id": 1
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The children (possibly empty).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "level3_typologies"
+                  ],
+                  "properties": {
+                    "level3_typologies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Level3Typology"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "level3_typologies": [
+                    {
+                      "id": 1,
+                      "name": "AC no enfría",
+                      "level2_typology_id": 1,
+                      "default_priority": {
+                        "code": "HIGH",
+                        "name": "Alta"
+                      }
+                    },
+                    {
+                      "id": 2,
+                      "name": "Ruido en el aire acondicionado",
+                      "level2_typology_id": 1,
+                      "default_priority": {
+                        "code": "MEDIUM",
+                        "name": "Media"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "422": {
+            "description": "`level2_typology_id` missing or not an integer >= 1.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Validation error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "level2_typology_id": "Indica una tipología 2 válida."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-users": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-users",
+        "summary": "List the users (possible assignees)",
+        "description": "Every user, including the caller, ordered by id ascending. Never contains the username, password hash or any token. Two users may share a first name; telling them apart is the client's job. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The users.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "users"
+                  ],
+                  "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/User"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "users": [
+                    {
+                      "id": 1,
+                      "first_name": "Juan",
+                      "last_names": "García Solo"
+                    },
+                    {
+                      "id": 2,
+                      "first_name": "Juan",
+                      "last_names": "Martín Ruiz"
+                    },
+                    {
+                      "id": 3,
+                      "first_name": "Pablo",
+                      "last_names": "Vázquez González"
+                    },
+                    {
+                      "id": 4,
+                      "first_name": "Sebastián",
+                      "last_names": "Rodríguez"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/create-work-order": {
+      "post": {
+        "tags": [
+          "work-orders"
+        ],
+        "operationId": "create-work-order",
+        "summary": "Create a work order",
+        "description": "Saves a work order (creator = the token user) and its first status history entry in one transaction; the status is ASSIGNED when an assignee is given, else PENDING. A missing or null `priority` takes the default of the level 3 typology. `description` is stored verbatim. Checks: shape (422, all failing keys together, before any connection), then existence (422, all failing keys together, nothing written), then the write. Shape messages: `location_id` \"Indica una localización válida.\", `level3_typology_id` \"Indica una tipología 3 válida.\", `assignee_user_id` \"Indica un técnico válido.\", `priority` (not a string) \"Indica una prioridad válida.\", `description` \"La descripción es obligatoria.\" or \"La descripción es demasiado larga.\". Existence messages: \"La localización indicada no existe.\", \"La tipología 3 indicada no existe.\", \"El técnico indicado no existe.\", \"Indica una prioridad válida.\" (unknown code, matched exactly and case-sensitively). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
+        "requestBody": {
+          "required": true,
+          "description": "The new work order. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkOrderRequest"
+              },
+              "example": {
+                "location_id": 34,
+                "level3_typology_id": 1,
+                "assignee_user_id": 2,
+                "priority": "HIGH",
+                "description": "El aire de la 214 no enfría"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Created (HTTP 200, the API has no 201).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "work_order"
+                  ],
+                  "properties": {
+                    "work_order": {
+                      "$ref": "#/components/schemas/CreatedWorkOrder"
+                    }
+                  }
+                },
+                "example": {
+                  "work_order": {
+                    "id": 7,
+                    "created_at": "2026-12-04T09:15:02Z",
+                    "status": {
+                      "code": "ASSIGNED",
+                      "name": "Asignado"
+                    },
+                    "priority": {
+                      "code": "HIGH",
+                      "name": "Alta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "422": {
+            "description": "Shape or existence validation failed; `fields` holds only the failing keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "shape": {
+                    "summary": "Shape error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "description": "La descripción es obligatoria."
+                        }
+                      }
+                    }
+                  },
+                  "existence": {
+                    "summary": "Existence error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "location_id": "La localización indicada no existe.",
+                          "priority": "Indica una prioridad válida."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-work-orders": {
+      "post": {
+        "tags": [
+          "work-orders"
+        ],
+        "operationId": "get-work-orders",
+        "summary": "List the work orders",
+        "description": "Every work order, newest first (`created_at` descending, then id descending). `status` also carries `is_closed` (true for closed orders). `assignee` is null when unassigned. `description` is verbatim. Never contains credentials, tokens or AI Prefill log data. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The work orders (an empty table gives an empty list).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "work_orders"
+                  ],
+                  "properties": {
+                    "work_orders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkOrderListItem"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "work_orders": [
+                    {
+                      "id": 7,
+                      "created_at": "2026-12-04T09:15:02Z",
+                      "status": {
+                        "code": "ASSIGNED",
+                        "name": "Asignado",
+                        "is_closed": false
+                      },
+                      "priority": {
+                        "code": "HIGH",
+                        "name": "Alta"
+                      },
+                      "location": {
+                        "id": 34,
+                        "name": "214",
+                        "location_type": {
+                          "id": 1,
+                          "name": "Habitación"
+                        }
+                      },
+                      "level1_typology": {
+                        "id": 1,
+                        "name": "Avería"
+                      },
+                      "level2_typology": {
+                        "id": 1,
+                        "name": "Climatización"
+                      },
+                      "level3_typology": {
+                        "id": 1,
+                        "name": "AC no enfría"
+                      },
+                      "creator": {
+                        "id": 1,
+                        "first_name": "Juan",
+                        "last_names": "García Solo"
+                      },
+                      "assignee": {
+                        "id": 2,
+                        "first_name": "Juan",
+                        "last_names": "Martín Ruiz"
+                      },
+                      "description": "El aire de la 214 no enfría"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-work-order-inference": {
+      "post": {
+        "tags": [
+          "ai-prefill"
+        ],
+        "operationId": "get-work-order-inference",
+        "summary": "AI Prefill of a work order from a free-text description",
+        "description": "Runs the AI Prefill for `description` (creator = token user) and returns the validated proposal; names come from the database, never from the model. Every proposed id is checked top-down (location, level 1, 2, 3, assignee); one that fails is returned as null, and a level that depends on a blanked level is blanked too. `priority` is the default priority of the validated level 3 typology. The response never contains notes, raw output, trace, provider, model or token usage. Check order: 405, 404, 400, 401, 422 (before any config, connection or agent), then the agent. One AI Prefill log row is written per run that reaches the agent.",
+        "requestBody": {
+          "required": true,
+          "description": "The free-text description. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InferenceRequest"
+              },
+              "example": {
+                "description": "El aire de la 214 no enfría"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The validated prefill; each member is an object or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "prefill"
+                  ],
+                  "properties": {
+                    "prefill": {
+                      "$ref": "#/components/schemas/Prefill"
+                    }
+                  }
+                },
+                "example": {
+                  "prefill": {
+                    "location": {
+                      "id": 34,
+                      "name": "214",
+                      "location_type": {
+                        "id": 1,
+                        "name": "Habitación"
+                      }
+                    },
+                    "level1_typology": {
+                      "id": 1,
+                      "name": "Avería"
+                    },
+                    "level2_typology": {
+                      "id": 1,
+                      "name": "Climatización"
+                    },
+                    "level3_typology": {
+                      "id": 1,
+                      "name": "AC no enfría"
+                    },
+                    "priority": {
+                      "code": "HIGH",
+                      "name": "Alta"
+                    },
+                    "assignee": {
+                      "id": 1,
+                      "first_name": "Juan",
+                      "last_names": "García Solo"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "422": {
+            "description": "`description` missing, not a string, blank, or longer than 65535 bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "missing": {
+                    "summary": "Missing or blank",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "description": "La descripción es obligatoria."
+                        }
+                      }
+                    }
+                  },
+                  "too_long": {
+                    "summary": "Too long",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "description": "La descripción es demasiado larga."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "502": {
+            "description": "The agent hit its iteration or tool-call limit, or its output was unusable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "failed": {
+                    "summary": "AI Prefill failed",
+                    "value": {
+                      "error": {
+                        "code": "AI_PREFILL_FAILED",
+                        "message": "La IA no ha podido proponer los campos. Rellena el parte a mano."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The LLM provider failed or is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "unavailable": {
+                    "summary": "AI Prefill unavailable",
+                    "value": {
+                      "error": {
+                        "code": "AI_PREFILL_UNAVAILABLE",
+                        "message": "El servicio de IA no está disponible. Inténtalo más tarde o rellena el parte a mano."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/get-work-order": {
+      "post": {
+        "tags": [
+          "work-orders"
+        ],
+        "operationId": "get-work-order",
+        "summary": "Get one work order with its status history",
+        "description": "The work order with the same keys as a `get-work-orders` item (so `status` carries `is_closed`) plus `status_history` (oldest first; its statuses are `{code, name}`) and a final `lifecycle`: `null` when the order is closed, otherwise the statuses it may move to with their assignee rules and the implicit transitions. `id` must be a JSON integer >= 1 (422 before any connection otherwise). A well-formed id with no row is a 404 `WORK_ORDER_NOT_FOUND` (distinct from the router's `NOT_FOUND`). Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
+        "requestBody": {
+          "required": true,
+          "description": "The work order id. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderIdRequest"
+              },
+              "example": {
+                "id": 7
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The work order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "work_order"
+                  ],
+                  "properties": {
+                    "work_order": {
+                      "$ref": "#/components/schemas/WorkOrderView"
+                    }
+                  }
+                },
+                "example": {
+                  "work_order": {
+                    "id": 7,
+                    "created_at": "2026-12-04T09:15:02Z",
+                    "status": {
+                      "code": "ASSIGNED",
+                      "name": "Asignado",
+                      "is_closed": false
+                    },
+                    "priority": {
+                      "code": "HIGH",
+                      "name": "Alta"
+                    },
+                    "location": {
+                      "id": 34,
+                      "name": "214",
+                      "location_type": {
+                        "id": 1,
+                        "name": "Habitación"
+                      }
+                    },
+                    "level1_typology": {
+                      "id": 1,
+                      "name": "Avería"
+                    },
+                    "level2_typology": {
+                      "id": 1,
+                      "name": "Climatización"
+                    },
+                    "level3_typology": {
+                      "id": 1,
+                      "name": "AC no enfría"
+                    },
+                    "creator": {
+                      "id": 1,
+                      "first_name": "Juan",
+                      "last_names": "García Solo"
+                    },
+                    "assignee": {
+                      "id": 2,
+                      "first_name": "Juan",
+                      "last_names": "Martín Ruiz"
+                    },
+                    "description": "El aire de la 214 no enfría",
+                    "status_history": [
+                      {
+                        "changed_at": "2026-12-04T09:15:02Z",
+                        "status": {
+                          "code": "ASSIGNED",
+                          "name": "Asignado"
+                        },
+                        "user": {
+                          "id": 1,
+                          "first_name": "Juan",
+                          "last_names": "García Solo"
+                        }
+                      }
+                    ],
+                    "lifecycle": {
+                      "statuses": [
+                        {
+                          "code": "ASSIGNED",
+                          "name": "Asignado",
+                          "assignee": "required"
+                        },
+                        {
+                          "code": "PENDING",
+                          "name": "Pendiente",
+                          "assignee": "forbidden"
+                        },
+                        {
+                          "code": "SOLVING",
+                          "name": "En resolución",
+                          "assignee": "required"
+                        },
+                        {
+                          "code": "CANCELLED",
+                          "name": "Cancelado",
+                          "assignee": "any"
+                        }
+                      ],
+                      "implicit": {
+                        "assign": null,
+                        "unassign": "PENDING"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkOrderNotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "422": {
+            "description": "`id` missing or not an integer >= 1.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Validation error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "id": "Indica un parte de trabajo válido."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-work-orders-summary": {
+      "post": {
+        "tags": [
+          "work-orders"
+        ],
+        "operationId": "get-work-orders-summary",
+        "summary": "Count work orders per status and open work orders per priority",
+        "description": "`by_status` has one entry per status in lifecycle order (zeros included); `open_by_priority` has one entry per priority, most urgent first, counting only work orders whose status is not closed. Each entry is identified by its `code` inside a list. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                },
+                "example": {
+                  "by_status": [
+                    {
+                      "code": "PENDING",
+                      "name": "Pendiente",
+                      "count": 1
+                    },
+                    {
+                      "code": "ASSIGNED",
+                      "name": "Asignado",
+                      "count": 2
+                    },
+                    {
+                      "code": "SOLVING",
+                      "name": "En resolución",
+                      "count": 0
+                    },
+                    {
+                      "code": "SOLVED",
+                      "name": "Resuelto",
+                      "count": 3
+                    },
+                    {
+                      "code": "CANCELLED",
+                      "name": "Cancelado",
+                      "count": 0
+                    }
+                  ],
+                  "open_by_priority": [
+                    {
+                      "code": "HIGH",
+                      "name": "Alta",
+                      "count": 1
+                    },
+                    {
+                      "code": "MEDIUM",
+                      "name": "Media",
+                      "count": 2
+                    },
+                    {
+                      "code": "LOW",
+                      "name": "Baja",
+                      "count": 0
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/update-work-order": {
+      "post": {
+        "tags": [
+          "work-orders"
+        ],
+        "operationId": "update-work-order",
+        "summary": "Edit a work order (PATCH semantics)",
+        "description": "An absent key leaves the field unchanged; `assignee_user_id: null` unassigns; `priority` and `status` cannot be null. A body with only `id` is a valid no-op (200, no write). An explicit `priority` is stored as given; changing `level3_typology_id` without `priority` sets the new typology's default priority. A status change follows the lifecycle (PENDING to ASSIGNED or CANCELLED; ASSIGNED to PENDING, SOLVING or CANCELLED; SOLVING to SOLVED or CANCELLED) and writes one history entry; setting an assignee on PENDING or clearing it on ASSIGNED changes the status implicitly. Order: shape 422, existence 422, row lock, 404, 409 `WORK_ORDER_CLOSED` (stored status is closed; applies to any request), 409 `INVALID_STATUS_TRANSITION`, write. Shape messages: `id` \"Indica un parte de trabajo válido.\", `location_id`, `level3_typology_id`, `assignee_user_id` as in `create-work-order`, `priority` \"Indica una prioridad válida.\", `status` \"Indica un estado válido.\". Existence messages: \"La localización indicada no existe.\", \"La tipología 3 indicada no existe.\", \"El técnico indicado no existe.\", unknown priority code \"Indica una prioridad válida.\", unknown status code \"Indica un estado válido.\". The 409 responses carry no `fields`. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules.",
+        "requestBody": {
+          "required": true,
+          "description": "The id and the fields to change. Other keys are ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkOrderRequest"
+              },
+              "example": {
+                "id": 7,
+                "status": "SOLVING"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The updated work order: the plain detail (`WorkOrderDetail`), i.e. what `get-work-order` returns without `status.is_closed` and `lifecycle`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "work_order"
+                  ],
+                  "properties": {
+                    "work_order": {
+                      "$ref": "#/components/schemas/WorkOrderDetail"
+                    }
+                  }
+                },
+                "example": {
+                  "work_order": {
+                    "id": 7,
+                    "created_at": "2026-12-04T09:15:02Z",
+                    "status": {
+                      "code": "ASSIGNED",
+                      "name": "Asignado"
+                    },
+                    "priority": {
+                      "code": "HIGH",
+                      "name": "Alta"
+                    },
+                    "location": {
+                      "id": 34,
+                      "name": "214",
+                      "location_type": {
+                        "id": 1,
+                        "name": "Habitación"
+                      }
+                    },
+                    "level1_typology": {
+                      "id": 1,
+                      "name": "Avería"
+                    },
+                    "level2_typology": {
+                      "id": 1,
+                      "name": "Climatización"
+                    },
+                    "level3_typology": {
+                      "id": 1,
+                      "name": "AC no enfría"
+                    },
+                    "creator": {
+                      "id": 1,
+                      "first_name": "Juan",
+                      "last_names": "García Solo"
+                    },
+                    "assignee": {
+                      "id": 2,
+                      "first_name": "Juan",
+                      "last_names": "Martín Ruiz"
+                    },
+                    "description": "El aire de la 214 no enfría",
+                    "status_history": [
+                      {
+                        "changed_at": "2026-12-04T09:15:02Z",
+                        "status": {
+                          "code": "ASSIGNED",
+                          "name": "Asignado"
+                        },
+                        "user": {
+                          "id": 1,
+                          "first_name": "Juan",
+                          "last_names": "García Solo"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/WorkOrderNotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "description": "The stored status is closed, or the lifecycle forbids the requested change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "closed": {
+                    "summary": "Closed work order",
+                    "value": {
+                      "error": {
+                        "code": "WORK_ORDER_CLOSED",
+                        "message": "El parte de trabajo está cerrado y ya no se puede modificar."
+                      }
+                    }
+                  },
+                  "transition": {
+                    "summary": "Invalid transition",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_STATUS_TRANSITION",
+                        "message": "Ese cambio de estado no está permitido para este parte."
+                      }
+                    }
+                  },
+                  "needs_assignee": {
+                    "summary": "Status needs an assignee",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_STATUS_TRANSITION",
+                        "message": "El estado indicado requiere un técnico asignado."
+                      }
+                    }
+                  },
+                  "forbids_assignee": {
+                    "summary": "Status forbids an assignee",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_STATUS_TRANSITION",
+                        "message": "El estado indicado no admite técnico asignado."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Shape or existence validation failed; `fields` holds only the failing keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "shape": {
+                    "summary": "Shape error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "status": "Indica un estado válido."
+                        }
+                      }
+                    }
+                  },
+                  "existence": {
+                    "summary": "Existence error",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Revisa los campos marcados.",
+                        "fields": {
+                          "assignee_user_id": "El técnico indicado no existe."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/get-priorities": {
+      "post": {
+        "tags": [
+          "catalogs"
+        ],
+        "operationId": "get-priorities",
+        "summary": "List the priorities",
+        "description": "Every priority as `{code, name}`, most urgent first (`sort_order` descending). No id and no sort order is returned. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The priorities.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "priorities"
+                  ],
+                  "properties": {
+                    "priorities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Priority"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "priorities": [
+                    {
+                      "code": "HIGH",
+                      "name": "Alta"
+                    },
+                    {
+                      "code": "MEDIUM",
+                      "name": "Media"
+                    },
+                    {
+                      "code": "LOW",
+                      "name": "Baja"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "logout",
+        "summary": "Log out (revoke the presented token)",
+        "description": "Deletes the token of this request; the same token then gets 401 on every endpoint, including a second logout. Other sessions are untouched. There is no input and no 422. Check order: 405 method, 404 endpoint, 400 body, 401 token, then the endpoint rules. The request body is ignored (empty, `{}` or any JSON object).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Logged out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "logged_out"
+                  ],
+                  "properties": {
+                    "logged_out": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  }
+                },
+                "example": {
+                  "logged_out": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque token, 64 lowercase hex characters"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "description": "The one error shape of the API.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "UPPER_SNAKE code; clients branch on it."
+              },
+              "message": {
+                "type": "string",
+                "description": "Spanish text safe to show in the UI."
+              },
+              "fields": {
+                "type": "object",
+                "description": "Validation errors only: field name to Spanish message.",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "Timestamp": {
+        "type": "string",
+        "description": "UTC, YYYY-MM-DDTHH:MM:SSZ.",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+      },
+      "PriorityCode": {
+        "type": "string",
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH"
+        ]
+      },
+      "StatusCode": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ASSIGNED",
+          "SOLVING",
+          "SOLVED",
+          "CANCELLED"
+        ]
+      },
+      "Priority": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/PriorityCode"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/StatusCode"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StatusWithClosed": {
+        "description": "A status with its closed flag (get-work-orders items and the get-work-order order).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Status"
+          },
+          {
+            "type": "object",
+            "required": [
+              "is_closed"
+            ],
+            "properties": {
+              "is_closed": {
+                "type": "boolean",
+                "description": "From statuses.is_closed: true for SOLVED and CANCELLED."
+              }
+            }
+          }
+        ]
+      },
+      "IdName": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LocationType": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Location": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "location_type"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "location_type": {
+            "$ref": "#/components/schemas/LocationType"
+          }
+        }
+      },
+      "Level1Typology": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Level2Typology": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "level1_typology_id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level1_typology_id": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "Level3Typology": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "level2_typology_id",
+          "default_priority"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level2_typology_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "default_priority": {
+            "$ref": "#/components/schemas/Priority"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "first_name",
+          "last_names"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_names": {
+            "type": "string",
+            "description": "May be empty."
+          }
+        }
+      },
+      "CreatedWorkOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "priority"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          }
+        }
+      },
+      "WorkOrderItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "priority",
+          "location",
+          "level1_typology",
+          "level2_typology",
+          "level3_typology",
+          "creator",
+          "assignee",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location"
+          },
+          "level1_typology": {
+            "$ref": "#/components/schemas/IdName"
+          },
+          "level2_typology": {
+            "$ref": "#/components/schemas/IdName"
+          },
+          "level3_typology": {
+            "$ref": "#/components/schemas/IdName"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/User"
+          },
+          "assignee": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "Verbatim, as stored."
+          }
+        }
+      },
+      "WorkOrderListItem": {
+        "description": "A get-work-orders item: WorkOrderItem with status.is_closed (amendment of docs/specs/api-get-work-orders.md).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkOrderItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/StatusWithClosed"
+              }
+            }
+          }
+        ]
+      },
+      "StatusHistoryEntry": {
+        "type": "object",
+        "required": [
+          "changed_at",
+          "status",
+          "user"
+        ],
+        "properties": {
+          "changed_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "WorkOrderDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkOrderItem"
+          },
+          {
+            "type": "object",
+            "required": [
+              "status_history"
+            ],
+            "properties": {
+              "status_history": {
+                "type": "array",
+                "description": "Oldest first.",
+                "items": {
+                  "$ref": "#/components/schemas/StatusHistoryEntry"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "LifecycleStatus": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "assignee"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/StatusCode"
+          },
+          "name": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": "string",
+            "enum": [
+              "required",
+              "forbidden",
+              "any"
+            ],
+            "description": "The assignee rule of this status: required (ASSIGNED, SOLVING, SOLVED), forbidden (PENDING), any (CANCELLED)."
+          }
+        }
+      },
+      "Lifecycle": {
+        "type": "object",
+        "description": "Edit hints computed by WorkOrderLifecycle: the statuses the order may move to and the implicit transitions.",
+        "required": [
+          "statuses",
+          "implicit"
+        ],
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "description": "The current status first, then every status the lifecycle allows from it, in statuses.sort_order.",
+            "items": {
+              "$ref": "#/components/schemas/LifecycleStatus"
+            }
+          },
+          "implicit": {
+            "type": "object",
+            "required": [
+              "assign",
+              "unassign"
+            ],
+            "properties": {
+              "assign": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StatusCode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Status derived when an assignee is set and no status is sent (PENDING gives ASSIGNED), else null."
+              },
+              "unassign": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StatusCode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Status derived when the assignee is removed and no status is sent (ASSIGNED gives PENDING), else null."
+              }
+            }
+          }
+        }
+      },
+      "WorkOrderView": {
+        "description": "The get-work-order detail: WorkOrderDetail with status.is_closed and a final lifecycle key (amendment of docs/specs/api-get-work-order.md). update-work-order returns the plain WorkOrderDetail.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WorkOrderDetail"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lifecycle"
+            ],
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/StatusWithClosed"
+              },
+              "lifecycle": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Lifecycle"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null when the order is closed."
+              }
+            }
+          }
+        ]
+      },
+      "SummaryEntry": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Summary": {
+        "type": "object",
+        "required": [
+          "by_status",
+          "open_by_priority"
+        ],
+        "properties": {
+          "by_status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryEntry"
+            }
+          },
+          "open_by_priority": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryEntry"
+            }
+          }
+        }
+      },
+      "Prefill": {
+        "type": "object",
+        "required": [
+          "location",
+          "level1_typology",
+          "level2_typology",
+          "level3_typology",
+          "priority",
+          "assignee"
+        ],
+        "properties": {
+          "location": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level1_typology": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level2_typology": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level3_typology": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdName"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Priority"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Not blank after trim."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "expires_at",
+          "user"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Level1TypologyIdRequest": {
+        "type": "object",
+        "required": [
+          "level1_typology_id"
+        ],
+        "properties": {
+          "level1_typology_id": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "Level2TypologyIdRequest": {
+        "type": "object",
+        "required": [
+          "level2_typology_id"
+        ],
+        "properties": {
+          "level2_typology_id": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "WorkOrderIdRequest": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "CreateWorkOrderRequest": {
+        "type": "object",
+        "required": [
+          "location_id",
+          "level3_typology_id",
+          "description"
+        ],
+        "properties": {
+          "location_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "level3_typology_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignee_user_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Absent or null: unassigned."
+          },
+          "priority": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriorityCode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent or null: the default of the level 3 typology. Exact, case-sensitive code."
+          },
+          "description": {
+            "type": "string",
+            "description": "Not blank after trim; at most 65535 bytes (not characters); stored verbatim."
+          }
+        }
+      },
+      "UpdateWorkOrderRequest": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "location_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "level3_typology_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignee_user_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "null unassigns; absent leaves it unchanged."
+          },
+          "priority": {
+            "$ref": "#/components/schemas/PriorityCode"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusCode"
+          }
+        }
+      },
+      "InferenceRequest": {
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Not blank after trim; at most 65535 bytes (not characters); used verbatim."
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The body is not valid JSON or not a JSON object.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "invalid_json": {
+                "summary": "Invalid JSON",
+                "value": {
+                  "error": {
+                    "code": "INVALID_JSON",
+                    "message": "El cuerpo de la petición debe ser un objeto JSON."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "The method is not POST.",
+        "headers": {
+          "Allow": {
+            "description": "Always POST.",
+            "schema": {
+              "type": "string",
+              "const": "POST"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "method": {
+                "summary": "Method not allowed",
+                "value": {
+                  "error": {
+                    "code": "METHOD_NOT_ALLOWED",
+                    "message": "Método no permitido. Usa POST."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "Missing, malformed, unknown, expired or revoked token (one identical body).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "unauthenticated": {
+                "summary": "No valid token",
+                "value": {
+                  "error": {
+                    "code": "UNAUTHENTICATED",
+                    "message": "Tu sesión no es válida o ha caducado. Vuelve a iniciar sesión."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Unexpected server failure (details are only logged).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "internal": {
+                "summary": "Internal error",
+                "value": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Error interno del servidor."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "WorkOrderNotFound": {
+        "description": "No work order has that id.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "not_found": {
+                "summary": "Unknown id",
+                "value": {
+                  "error": {
+                    "code": "WORK_ORDER_NOT_FOUND",
+                    "message": "Parte de trabajo no encontrado."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1250 @@
+/* App styles: DESIGN.md tokens on top of the unmodified W3.CSS (feature ui-login).
+   Tokens: primary #009688, primaryStrong #00796B, primaryTint #E0F2F1, neutral #282A35,
+   background #f4f6f8, surface #ffffff, border #cfd8dc, muted #5f6b7a, danger #C62828. */
+
+html,
+body {
+  font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  color: #282A35;
+  background-color: #f4f6f8;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Login (DESIGN.md core screen 1) ---------- */
+
+.hm-login {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hm-login-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+.hm-login-header {
+  background-color: #009688;
+  color: #ffffff;
+  text-align: center;
+  padding: 24px 16px 16px;
+}
+
+.hm-login-header img {
+  display: block;
+  height: 96px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto 8px;
+}
+
+.hm-login-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* White on #009688 is only AA for large bold text, so the subtitle stays >= 19px bold. */
+.hm-login-subtitle {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 4px 0 0;
+}
+
+.hm-login-form {
+  padding: 16px;
+}
+
+.hm-field {
+  margin-bottom: 16px;
+}
+
+.hm-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.hm-input {
+  box-sizing: border-box;
+  min-height: 44px;
+  font-size: 16px;
+  color: #282A35;
+  background-color: #ffffff;
+  border-color: #cfd8dc !important;
+}
+
+.hm-input[aria-invalid="true"] {
+  border-color: #C62828 !important;
+}
+
+.hm-password {
+  position: relative;
+}
+
+.hm-password .hm-input {
+  padding-right: 48px;
+}
+
+.hm-icon-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #546E7A;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hm-icon-button:focus-visible,
+.hm-button-primary:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+.hm-field-error {
+  display: block;
+  color: #C62828;
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.hm-button-primary,
+.hm-button-primary:hover {
+  background-color: #00796B !important;
+  color: #ffffff !important;
+}
+
+.hm-button-primary:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.hm-button-block {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- Panels (DESIGN.md Errors, States "Expired session") ---------- */
+
+.hm-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  margin: 0 0 16px;
+  color: #282A35;
+}
+
+.hm-panel-danger {
+  background-color: #ffebee;
+  border-left: 4px solid #C62828;
+}
+
+.hm-panel-danger .material-symbols-outlined {
+  color: #C62828;
+}
+
+.hm-panel-info {
+  background-color: #E0F2F1;
+  border-left: 4px solid #00796B;
+}
+
+.hm-panel-info .material-symbols-outlined {
+  color: #00796B;
+}
+
+/* ---------- App shell (DESIGN.md Layout; feature ui-app-shell) ----------
+   W3.CSS does the breakpoint work: below 993px .w3-sidebar.w3-collapse is hidden and .w3-main has
+   no margin; from 993px the sidebar is always shown and .w3-hide-large hides the toggle, the close
+   button and the overlay. shell.js only adds / removes .hm-open on mobile. */
+
+.hm-sidebar {
+  width: 256px;
+  z-index: 3;
+  background-color: #ffffff;
+  border-right: 1px solid #cfd8dc;
+}
+
+/* Same specificity as W3's ".w3-sidebar.w3-collapse { display: none }" and loaded later, so it wins. */
+.hm-sidebar.hm-open,
+.w3-overlay.hm-open {
+  display: block;
+}
+
+.hm-main {
+  margin-left: 256px;
+}
+
+/* "MaintOps AI" / "Demo Hotel" on teal are the logotype (WCAG 1.4.3 exempts brand text). */
+.hm-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 12px 8px 12px 16px;
+  background-color: #009688;
+  color: #ffffff;
+}
+
+.hm-sidebar-brand img,
+.hm-topbar-brand img {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.hm-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.hm-brand-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.hm-brand-hotel {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant: small-caps;
+  color: #ffffff;
+}
+
+.hm-sidebar-brand .hm-icon-button {
+  position: static;
+  margin-left: auto;
+  color: #ffffff;
+}
+
+.hm-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid #cfd8dc;
+  font-weight: 600;
+  color: #282A35;
+}
+
+.hm-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #00796B;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* ".hm-sidebar .hm-nav-item" outranks W3's ".w3-bar-block .w3-bar-item" by load order. */
+.hm-sidebar .hm-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 16px 8px 12px;
+  color: #282A35;
+  border-left: 4px solid transparent;
+}
+
+/* W3's .w3-button:hover uses !important, so the hover colours need it too. */
+.hm-sidebar .hm-nav-item:hover {
+  color: #00796B !important;
+  background-color: #E0F2F1 !important;
+}
+
+.hm-sidebar .hm-nav-item[aria-current="page"] {
+  border-left-color: #00796B;
+  background-color: #E0F2F1;
+  color: #00796B;
+  font-weight: 600;
+}
+
+/* Logout item (feature ui-logout; DESIGN.md Logout): pinned at the bottom of the fixed sidebar,
+   danger #C62828 (5.6:1 on white), same 48px target as the other items. The nav gets bottom
+   padding so the last link never hides under the footer on short screens. */
+.hm-sidebar {
+  padding-bottom: 57px;
+}
+
+.hm-sidebar-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ffffff;
+  border-top: 1px solid #cfd8dc;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: #C62828;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout .material-symbols-outlined {
+  color: #C62828;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout:hover {
+  color: #C62828 !important;
+  background-color: #ffebee !important;
+}
+
+.hm-sidebar .hm-nav-item.hm-logout:focus-visible {
+  outline-color: #C62828;
+}
+
+.hm-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 12px 0 4px;
+  background-color: #009688;
+  color: #ffffff;
+}
+
+.hm-topbar-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.hm-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hm-topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.hm-sidebar .hm-nav-item:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: -3px;
+}
+
+/* On the teal bar and brand header a #00796B outline would be nearly invisible (1.4:1). */
+.hm-topbar-button:focus-visible,
+.hm-sidebar-brand .hm-icon-button:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.hm-content {
+  padding: 16px;
+}
+
+.hm-content h1 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+@media (min-width: 993px) {
+  .hm-topbar {
+    background-color: #282A35;
+    padding: 0 16px;
+  }
+}
+
+.hm-muted {
+  color: #5f6b7a;
+}
+
+/* ---------- Dashboard (DESIGN.md core screen 2; feature ui-dashboard) ---------- */
+
+/* Room for the floating button so it never hides the last tile. */
+body[data-page="dashboard"] .hm-content,
+body[data-page="work-orders"] .hm-content {
+  padding-bottom: 96px;
+}
+
+.hm-section-title {
+  margin: 24px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #5f6b7a;
+}
+
+.hm-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.hm-tile {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 12px;
+  background-color: #ffffff;
+  border-radius: 4px;
+  border-top: 3px solid #cfd8dc;
+  box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16), 0 2px 10px 0 rgba(0, 0, 0, 0.12);
+}
+
+.hm-tile[data-code="PENDING"] { border-top-color: #616161; }
+.hm-tile[data-code="ASSIGNED"] { border-top-color: #1976D2; }
+.hm-tile[data-code="SOLVING"] { border-top-color: #00796B; }
+.hm-tile[data-code="SOLVED"] { border-top-color: #2E7D32; }
+.hm-tile[data-code="CANCELLED"] { border-top-color: #455A64; }
+.hm-tile[data-code="HIGH"] { border-top-color: #C62828; }
+.hm-tile[data-code="MEDIUM"] { border-top-color: #FFC107; }
+.hm-tile[data-code="LOW"] { border-top-color: #282A35; }
+
+.hm-tile-label {
+  display: block;
+  padding-right: 32px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #282A35;
+  overflow-wrap: anywhere;
+}
+
+.hm-tile .material-symbols-outlined {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: #546E7A;
+}
+
+.hm-tile-count {
+  display: block;
+  margin-top: 8px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #282A35;
+}
+
+.hm-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: #5f6b7a;
+  font-weight: 600;
+}
+
+.hm-spinner {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 4px solid #cfd8dc;
+  border-top-color: #00796B;
+  border-radius: 50%;
+  animation: hm-spin 0.9s linear infinite;
+}
+
+@keyframes hm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-spinner {
+    animation: none;
+  }
+}
+
+.hm-retry {
+  min-height: 44px;
+  margin-left: auto;
+}
+
+.hm-retry:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+#dashboard-error {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Floating AI button (DESIGN.md fab-ai): inert until ui-ai-prefill wires #hm-fab-ai. */
+.hm-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background-color: #00796B;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.hm-fab:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -6px;
+  box-shadow: 0 0 0 3px #282A35, 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 993px) {
+  .hm-tiles-status {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .hm-tiles-priority {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ---------- Work order list (DESIGN.md core screen 3; feature ui-work-order-list) ----------
+   Cards below 993px, a table from 993px; both are built from the same rows. */
+
+.hm-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.hm-count {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: #E0F2F1;
+  color: #00796B;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.hm-list-toolbar .hm-button-primary {
+  margin-left: auto; /* stays on the right while the count badge is hidden */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-empty .hm-button-primary {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-wo-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hm-wo-card {
+  box-sizing: border-box;
+  padding: 12px;
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16), 0 2px 10px 0 rgba(0, 0, 0, 0.12);
+}
+
+.hm-wo-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hm-wo-id {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: #282A35;
+}
+
+.hm-wo-date {
+  display: block;
+  font-size: 14px;
+  color: #5f6b7a;
+}
+
+.hm-wo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.hm-wo-line {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.hm-wo-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5f6b7a;
+}
+
+.hm-wo-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Tags: tone by code (DESIGN.md status / priority tokens); an unknown code is neutral. */
+.hm-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid #cfd8dc;
+  background-color: #ffffff;
+  color: #282A35;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.hm-tag[data-code="PENDING"] { background-color: #616161; border-color: #616161; color: #ffffff; }
+.hm-tag[data-code="ASSIGNED"] { background-color: #1976D2; border-color: #1976D2; color: #ffffff; }
+.hm-tag[data-code="SOLVING"] { background-color: #00796B; border-color: #00796B; color: #ffffff; }
+.hm-tag[data-code="SOLVED"] { background-color: #2E7D32; border-color: #2E7D32; color: #ffffff; }
+.hm-tag[data-code="CANCELLED"] { background-color: #455A64; border-color: #455A64; color: #ffffff; }
+.hm-tag[data-code="HIGH"] { background-color: #C62828; border-color: #C62828; color: #ffffff; }
+.hm-tag[data-code="MEDIUM"] { background-color: #FFC107; border-color: #FFC107; color: #282A35; }
+.hm-tag[data-code="LOW"] { background-color: #ffffff; border-color: #282A35; color: #282A35; }
+
+.hm-unassigned {
+  color: #C62828;
+  font-weight: 600;
+}
+
+.hm-row-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #546E7A;
+  cursor: pointer;
+}
+
+.hm-row-button:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+.hm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  background-color: #ffffff;
+  border-radius: 4px;
+  text-align: center;
+  box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16), 0 2px 10px 0 rgba(0, 0, 0, 0.12);
+}
+
+.hm-empty .material-symbols-outlined {
+  font-size: 48px;
+  color: #5f6b7a;
+}
+
+.hm-empty p {
+  margin: 0;
+  color: #282A35;
+}
+
+#list-error {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.hm-wo-table-wrap {
+  display: none;
+}
+
+.hm-wo-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.16), 0 2px 10px 0 rgba(0, 0, 0, 0.12);
+}
+
+.hm-wo-table th {
+  padding: 12px;
+  border-bottom: 2px solid #cfd8dc;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  color: #5f6b7a;
+}
+
+.hm-wo-table td {
+  padding: 12px;
+  border-bottom: 1px solid #cfd8dc;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.hm-wo-table td.hm-wo-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hm-wo-table td.hm-wo-actions .hm-row-button + .hm-row-button {
+  margin-left: 8px;
+}
+
+@media (min-width: 993px) {
+  .hm-wo-cards {
+    display: none;
+  }
+
+  .hm-wo-table-wrap {
+    display: block;
+  }
+}
+
+/* ---------- Work order form (DESIGN.md core screen 5b; feature ui-create-work-order-manual) ----------
+   A w3-modal dialog built by work-order-form.js: teal header, scrolling body, light footer. One column by
+   default, two from 993px. White on #009688 is only AA for large bold text, so the title is 19px bold. */
+
+.hm-wof-modal {
+  padding-top: 8px;
+}
+
+.hm-wof-dialog {
+  box-sizing: border-box;
+  width: 96%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 96vh;
+  background-color: #ffffff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.hm-wof-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 56px;
+  padding: 0 4px 0 16px;
+  background-color: #009688;
+  color: #ffffff;
+}
+
+.hm-wof-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.hm-wof-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.hm-wof-close:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -3px;
+}
+
+.hm-wof-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.hm-wof-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 16px;
+}
+
+.hm-wof-grid .hm-field {
+  min-width: 0;
+}
+
+.hm-wof-grid select.hm-input,
+.hm-wof-grid textarea.hm-input {
+  width: 100%;
+  font-family: inherit;
+}
+
+.hm-wof-description {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* Edit mode (feature ui-edit-work-order): values that are shown but never sent. */
+.hm-wof-readonly {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background-color: #f1f4f6;
+}
+
+.hm-wof-readonly .hm-label {
+  color: #5f6b7a;
+}
+
+.hm-wof-readonly-value {
+  display: block;
+  color: #282A35;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.hm-wof-readonly-text {
+  white-space: pre-wrap;
+}
+
+.hm-wof-hint {
+  display: block;
+  margin-top: 4px;
+  color: #5f6b7a;
+  font-size: 14px;
+}
+
+.hm-required {
+  color: #C62828;
+  font-weight: 700;
+}
+
+.hm-wof-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: #f4f6f8;
+  border-top: 1px solid #cfd8dc;
+}
+
+.hm-wof-footer .w3-button,
+.hm-wof-footer .hm-button-primary,
+.hm-wof-confirm-actions .w3-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-wof-footer .hm-button-primary {
+  border: 0;
+  border-radius: 4px;
+}
+
+.hm-wof-footer .w3-button:focus-visible,
+.hm-wof-confirm-actions .w3-button:focus-visible,
+.hm-wof-input:focus-visible,
+.hm-wof-grid .hm-input:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+.hm-wof-load-error {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* The confirmation sits above the form dialog. */
+.hm-wof-confirm-modal {
+  z-index: 5;
+}
+
+.hm-wof-confirm {
+  box-sizing: border-box;
+  width: 92%;
+  max-width: 400px;
+  margin: 15vh auto 0;
+  padding: 16px;
+  background-color: #ffffff;
+  border-radius: 4px;
+}
+
+.hm-wof-confirm-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #282A35;
+}
+
+.hm-wof-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.hm-wof-confirm-actions .hm-wof-discard,
+.hm-wof-confirm-actions .hm-wof-discard:hover {
+  background-color: #C62828 !important;
+  color: #ffffff !important;
+  border: 0;
+}
+
+.hm-toast-region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 88px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.hm-toast {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 12px 20px;
+  border-radius: 4px;
+  background-color: #282A35;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 993px) {
+  .hm-wof-modal {
+    padding-top: 40px;
+  }
+
+  .hm-wof-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-wof-grid .hm-field-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- AI Prefill dialog (DESIGN.md core screen 5a; feature ui-ai-prefill) ----------
+   Built by ai-prefill.js on the .hm-wof-* dialog classes (header, body, footer, discard confirmation).
+   Only what differs lives here. Enviar is white on #00796B (about 5.3:1, AA); while analysing it shows a
+   small white spinner inside the button. */
+
+.hm-aip-dialog {
+  max-width: 560px;
+}
+
+.hm-aip-hint {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #5f6b7a;
+}
+
+.hm-aip-description {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.hm-aip-description:focus-visible {
+  outline: 3px solid #00796B;
+  outline-offset: 2px;
+}
+
+.hm-aip-description:disabled {
+  background-color: #f4f6f8;
+}
+
+.hm-aip-send .hm-spinner {
+  width: 20px;
+  height: 20px;
+  border-width: 3px;
+  border-color: rgba(255, 255, 255, 0.4);
+  border-top-color: #ffffff;
+}
+
+.hm-aip-dialog .hm-wof-footer .w3-button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+/* ---------- Work order detail and status history (DESIGN.md core screen 4; feature ui-work-order-detail) ----------
+   The detail dialog (opened by "Ver") and the history dialog share the history rules: newest-first cards with
+   a left border in the status colour below 993px, a Fecha / Estado / Usuario table from 993px. */
+
+.hm-wod-dialog {
+  max-width: 720px;
+}
+
+.hm-wod-body {
+  overflow-y: auto;
+}
+
+.hm-wod-body .hm-state {
+  padding: 24px 16px;
+}
+
+.hm-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.hm-detail-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 12px;
+  margin: 0;
+}
+
+.hm-detail-field {
+  min-width: 0;
+}
+
+.hm-detail-field dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: #5f6b7a;
+}
+
+.hm-detail-field dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: #282A35;
+}
+
+.hm-detail-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hm-detail-history {
+  margin-top: 24px;
+}
+
+.hm-detail-section-title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #5f6b7a;
+}
+
+.hm-sh-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hm-sh-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border: 1px solid #cfd8dc;
+  border-left: 4px solid #cfd8dc;
+  border-radius: 4px;
+}
+
+.hm-sh-card[data-code="PENDING"] { border-left-color: #616161; }
+.hm-sh-card[data-code="ASSIGNED"] { border-left-color: #1976D2; }
+.hm-sh-card[data-code="SOLVING"] { border-left-color: #00796B; }
+.hm-sh-card[data-code="SOLVED"] { border-left-color: #2E7D32; }
+.hm-sh-card[data-code="CANCELLED"] { border-left-color: #455A64; }
+
+.hm-sh-date {
+  font-size: 14px;
+  color: #5f6b7a;
+}
+
+.hm-sh-user {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+  color: #282A35;
+}
+
+.hm-sh-table-wrap {
+  display: none;
+}
+
+.hm-sh-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.hm-sh-table th {
+  padding: 8px 12px;
+  border-bottom: 2px solid #cfd8dc;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+  color: #5f6b7a;
+}
+
+.hm-sh-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #cfd8dc;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.hm-sh-empty {
+  margin: 0;
+  color: #5f6b7a;
+}
+
+.hm-sh-dialog {
+  max-width: 720px;
+}
+
+.hm-sh-body {
+  overflow-y: auto;
+}
+
+.hm-sh-body .hm-state {
+  padding: 24px 16px;
+}
+
+.hm-sh-close {
+  min-height: 44px;
+}
+
+@media (min-width: 993px) {
+  .hm-detail-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-detail-field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .hm-sh-cards {
+    display: none;
+  }
+
+  .hm-sh-table-wrap {
+    display: block;
+  }
+}

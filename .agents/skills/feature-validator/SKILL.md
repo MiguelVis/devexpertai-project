@@ -109,6 +109,7 @@ Validate the spec's `Durable Documentation Impact` section:
 - `../../../CONSTRAINTS.md` uses operational MUST/MUST NOT rules rather than vague preferences,
 - docs do not contradict the implemented behavior.
 - UI or visual changes follow `../../../DESIGN.md` when the feature involves product screens, public verification pages, or generated design assets.
+- API description: if `../../../docs/openapi.json` exists and the diff touches `../../../src/Api/routes.php` or any `../../../docs/specs/api-*.md`, compare each affected operation with its spec as `../openapi-sync/SKILL.md` describes (audit mode, limited to the affected endpoints; read-only): request body, success response and example, every documented status and error code, security. A changed contract without the matching `docs/openapi.json` update, an operation that contradicts its spec, a route change made without a spec change, or a spec, handler or test changed only to match the description is a `revise` finding. Passing `php tests/run.php openapi` is necessary but not sufficient: it checks the paths and the structure, not the contents.
 
 ### 6. Produce Verdict
 
