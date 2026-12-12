@@ -1,5 +1,7 @@
 # Domain Model
 
+Diagrams: [entity / relationship](entity-relationship.png) (this conceptual model) and [database model](database-model.png) (the tables of `db/schema.sql`).
+
 ## Core Concepts
 
 | Concept | Key attributes |
